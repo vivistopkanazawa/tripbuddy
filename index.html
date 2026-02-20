@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>トリップバディ v4.2</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+    <style>
+        *{margin:0;padding:0;box-sizing:border-box}
+        body{font-family:'Noto Sans JP',sans-serif;background:#FFFFFF;color:#1C1917}
+        :root{--ac:#FF385C;--ac2:#00A699;--ac3:#3B82F6;--warn:#F59E0B;--danger:#DC2626;--bg:#FFFFFF;--card:#fff;--border:#EBEBEB;--muted:#6B7280;--light:#9CA3AF;--radius:16px;--shadow:0 2px 8px rgba(0,0,0,.06);--shadow-lg:0 6px 20px rgba(0,0,0,.08)}
+        .header{display:flex;justify-content:space-between;align-items:center;padding:14px 24px;background:#fff;color:#1C1917;border-bottom:1px solid var(--border)}
+        .logo{display:flex;align-items:center;gap:10px;cursor:pointer}
+        .logo-mark{width:36px;height:36px;background:linear-gradient(135deg,#FF385C,#FF6B6B);border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:18px;color:#fff}
+        .logo-text{font-weight:800;font-size:16px;letter-spacing:-.5px;background:linear-gradient(135deg,#FF385C,#1C1917);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+        .main{max-width:1200px;margin:0 auto;padding:24px 16px}
+        .page-title{font-size:24px;font-weight:800;margin-bottom:8px}
+        .page-desc{font-size:14px;color:var(--muted)}
+        .card-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;margin-top:20px}
+        .card{padding:24px 20px;background:var(--card);border:1px solid var(--border);border-radius:var(--radius);cursor:pointer;text-align:center;transition:all .2s;box-shadow:var(--shadow)}
+        .card:hover{border-color:var(--ac);transform:translateY(-3px);box-shadow:var(--shadow-lg)}
+        .card.sel{background:#FFF1F3;border-color:var(--ac);box-shadow:0 0 0 3px rgba(255,56,92,.15)}
+        .nav-footer{position:fixed;bottom:0;left:0;right:0;padding:14px 24px;background:rgba(255,255,255,.95);backdrop-filter:blur(10px);border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;z-index:100}
+        .btn{padding:10px 20px;border-radius:24px;border:1px solid var(--border);background:#fff;color:#1C1917;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit;transition:all .15s}
+        .btn.pri{background:var(--ac);color:#fff;border:none;box-shadow:0 2px 8px rgba(255,56,92,.25)}
+        .btn.pri:hover{background:#E31C5F;box-shadow:0 4px 12px rgba(255,56,92,.35)}
+        .btn:disabled{opacity:.4;pointer-events:none}
+        .chip{padding:6px 16px;border-radius:24px;font-size:12px;font-weight:500;border:1px solid var(--border);background:#F7F7F7;cursor:pointer;font-family:inherit;transition:all .15s}
+        .chip.act{background:#1C1917;color:#fff;border-color:#1C1917}
+        .tabs{display:flex;gap:0;margin-bottom:16px;border-bottom:2px solid var(--border)}
+        .tab{padding:10px 20px;font-size:13px;font-weight:600;cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-2px;color:var(--muted);background:none;border-top:none;border-left:none;border-right:none;font-family:inherit}
+        .tab.act{color:#1C1917;border-bottom-color:#1C1917}
+        .discover-card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;transition:all .2s;box-shadow:var(--shadow)}
+        .discover-card.added{border-color:var(--ac2)}
+        .discover-card img{width:100%;height:120px;object-fit:cover;background:#F5F5F4}
+        .tag{padding:3px 10px;border-radius:20px;font-size:10px;font-weight:600;background:#F7F7F7;color:var(--muted)}
+        .tag.pop{background:#FEF3C7;color:#92400E}
+        .tag.free{background:#DBEAFE;color:#1E40AF}
+        .detail-overlay{position:fixed;inset:0;background:rgba(0,0,0,.3);z-index:199;opacity:0;pointer-events:none;transition:opacity .3s}
+        .detail-overlay.open{opacity:1;pointer-events:all}
+        .detail-panel{position:fixed;right:0;top:0;bottom:0;width:480px;max-width:100vw;background:#fff;box-shadow:-8px 0 30px rgba(0,0,0,.1);z-index:200;overflow-y:auto;transform:translateX(100%);transition:transform .3s}
+        .detail-panel.open{transform:translateX(0)}
+        .ai-section{padding:16px;background:linear-gradient(135deg,#FFF5F5,#F0F7FF);border:1px solid #FFD6DD;border-radius:var(--radius)}
+        .ai-btn{display:flex;align-items:center;justify-content:center;gap:8px;padding:12px;background:linear-gradient(135deg,var(--ac),#FF6B6B);color:#fff;border:none;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;width:100%;font-family:inherit}
+        .ai-btn:disabled{opacity:.6;cursor:wait}
+        .slot-tr{display:flex;align-items:center;gap:6px;padding:4px 8px;font-size:10px;margin-left:8px;border-radius:0 4px 4px 0}
+        .slot-tr.near{border-left:2px solid #BBF7D0;background:#F0FDF4;color:#166534}
+        .slot-tr.mid{border-left:2px solid #BAE6FD;background:#F0F9FF;color:#0369A1}
+        .slot-tr.far{border-left:2px solid #FDE68A;background:#FFFBEB;color:#92400E}
+        .slot-tr.toofar{border-left:2px solid #FECACA;background:#FEF2F2;color:#DC2626}
+        .leaflet-map{width:100%;height:400px;border-radius:var(--radius);border:1px solid var(--border);z-index:1}
+        .faq-card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);margin-bottom:8px;overflow:hidden;box-shadow:var(--shadow)}
+        .faq-q{padding:14px 16px;font-weight:600;font-size:14px;cursor:pointer;display:flex;justify-content:space-between;align-items:center}
+        .faq-a{padding:0 16px 14px;font-size:13px;color:#57534E;line-height:1.8}
+        .persona-tab{padding:10px 18px;border-radius:24px;font-size:13px;font-weight:600;cursor:pointer;border:1px solid var(--border);background:#F7F7F7;font-family:inherit;transition:all .15s}
+        .persona-tab.act{background:#1C1917;color:#fff;border-color:#1C1917}
+        .gps-view{background:#0F172A;color:#fff;min-height:100vh}
+        .gps-header{display:flex;justify-content:space-between;align-items:center;padding:12px 24px;border-bottom:1px solid rgba(255,255,255,.1)}
+        /* Home */
+        .home-hero{background:linear-gradient(170deg,#FFF5F5 0%,#FFFFFF 40%,#F0F7FF 100%);color:#1C1917;padding:56px 24px 40px;text-align:center}
+        .home-hero h1{font-size:34px;font-weight:800;margin-bottom:8px}
+        .home-hero p{font-size:15px;color:var(--muted);max-width:500px;margin:0 auto}
+        .home-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;max-width:700px;margin:32px auto 0}
+        .home-card{padding:28px 20px;background:#fff;border:1px solid var(--border);border-radius:20px;cursor:pointer;transition:all .2s;text-align:left;box-shadow:var(--shadow)}
+        .home-card:hover{transform:translateY(-4px);box-shadow:var(--shadow-lg);border-color:transparent}
+        .home-card-icon{font-size:36px;margin-bottom:12px}
+        .home-card-title{font-size:16px;font-weight:700;margin-bottom:4px;color:#1C1917}
+        .home-card-desc{font-size:12px;color:var(--muted);line-height:1.6}
+        .home-guide{max-width:700px;margin:32px auto;padding:0 24px}
+        .guide-card{display:flex;gap:16px;padding:18px 20px;background:#fff;border:1px solid var(--border);border-radius:var(--radius);margin-bottom:12px;align-items:center;box-shadow:var(--shadow)}
+        .guide-num{width:36px;height:36px;border-radius:18px;background:linear-gradient(135deg,#FF385C,#FF6B6B);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px;flex-shrink:0}
+        /* Tutorial overlay */
+        .tut-overlay{position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:1000;display:flex;align-items:center;justify-content:center}
+        .tut-card{max-width:460px;width:90%;background:#fff;border-radius:24px;padding:48px 36px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.15)}
+        .tut-icon{font-size:56px;margin-bottom:16px}
+        .tut-title{font-size:22px;font-weight:800;margin-bottom:8px}
+        .tut-desc{font-size:14px;color:var(--muted);line-height:1.8;margin-bottom:24px}
+        .tut-dots{display:flex;gap:8px;justify-content:center;margin-bottom:20px}
+        .tut-dot{width:8px;height:8px;border-radius:4px;background:var(--border)}
+        .tut-dot.act{background:var(--ac);width:24px;border-radius:4px}
+        /* Gallery */
+        .gallery-card{background:#fff;border:1px solid var(--border);border-radius:20px;overflow:hidden;transition:all .2s;cursor:pointer;box-shadow:var(--shadow)}
+        .gallery-card:hover{box-shadow:var(--shadow-lg);transform:translateY(-4px);border-color:transparent}
+        .gallery-card img{width:100%;height:160px;object-fit:cover}
+        .gallery-badge{display:inline-block;padding:3px 10px;border-radius:20px;font-size:10px;font-weight:700}
+        .campaign{background:linear-gradient(135deg,#FF385C,#FF6B6B);color:#fff}
+        .standard{background:#F0F7FF;color:#3B82F6}
+        /* Profile */
+        .profile-card{background:#fff;border:1px solid var(--border);border-radius:var(--radius);padding:24px;margin-bottom:16px;box-shadow:var(--shadow)}
+        .avatar{width:72px;height:72px;border-radius:36px;background:linear-gradient(135deg,#FF385C,#FF8A80);display:flex;align-items:center;justify-content:center;font-size:32px;color:#fff}
+        @media print{
+            .no-print,.header,.nav-footer,.leaflet-map,.home-hero,.home-grid,.home-guide{display:none!important}
+            body{background:#fff;font-size:11pt}
+            .shiori-page{page-break-after:always;padding:20mm}
+            .shiori-cover{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:90vh;text-align:center}
+            .shiori-cover h1{font-size:28pt;margin-bottom:12pt}
+            .shiori-day{margin-bottom:16pt}
+            .shiori-day h3{font-size:14pt;border-bottom:2pt solid #2563EB;padding-bottom:4pt;margin-bottom:8pt}
+            .shiori-item{display:flex;gap:8pt;padding:6pt 0;border-bottom:1px solid #eee}
+            .shiori-time{width:50pt;font-weight:700;color:#2563EB}
+        }
+    </style>
+</head>
+<body>
+    <div id="root"><div style="display:flex;align-items:center;justify-content:center;height:100vh;font-family:sans-serif;color:#78716C">読み込み中...</div></div>
+    <script>window.onerror=function(m,s,l){document.getElementById('root').innerHTML='<div style="padding:40px"><h2 style="color:red">エラー</h2><pre style="background:#f5f5f5;padding:20px;border-radius:8px;font-size:12px">'+m+'\nLine:'+l+'</pre></div>';};</script>
+    <script type="text/babel">
+        const {useState,useMemo,useEffect,useRef}=React;
+
+        // ===== AI =====
+        const callAI=async(prompt,search=true)=>{try{const body={model:"claude-sonnet-4-20250514",max_tokens:1000,messages:[{role:"user",content:prompt}]};if(search)body.tools=[{type:"web_search_20250305",name:"web_search"}];const res=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});const data=await res.json();return data.content?data.content.map(b=>b.text||"").filter(Boolean).join("\n"):null;}catch(e){return null;}};
+
+        // ===== CONSTANTS =====
+        const EXP={viewing:{i:'👀',l:'見学'},walking:{i:'🚶',l:'散策'},hands_on:{i:'🎨',l:'体験'},dining:{i:'🍽',l:'食事'},bathing:{i:'♨️',l:'入浴'},active:{i:'🏃',l:'アクティビティ'}};
+        const expI=t=>(EXP[t]||EXP.viewing).i;
+        const expL=t=>(EXP[t]||EXP.viewing).l;
+        const tCol=m=>m<=15?'near':m<=45?'mid':m<=90?'far':'toofar';
+        const gmUrl=p=>p.lat?`https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}`:`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.name)}`;
+        const unsplash=kw=>`https://source.unsplash.com/400x300/?${encodeURIComponent(kw)}`;
+
+        const REGIONS=[
+          {id:'hokkaido',name:'北海道地方',icon:'❄️',desc:'北海道',color:'#E0F2FE',center:[43.06,141.35],zoom:7},
+          {id:'tohoku',name:'東北地方',icon:'🌸',desc:'青森・岩手・宮城・秋田・山形・福島',color:'#FCE7F3',center:[38.5,140.5],zoom:7},
+          {id:'kanto',name:'関東地方',icon:'🗼',desc:'東京・神奈川・千葉・埼玉・群馬・栃木・茨城',color:'#FEF3C7',center:[35.68,139.7],zoom:8},
+          {id:'chubu',name:'中部地方',icon:'⛰️',desc:'愛知・石川・長野・新潟・富山・福井・岐阜・静岡・山梨',color:'#D1FAE5',center:[36.2,137.5],zoom:7},
+          {id:'kansai',name:'関西地方',icon:'🦌',desc:'大阪・京都・奈良・兵庫・滋賀・和歌山・三重',color:'#FDE68A',center:[34.7,135.5],zoom:8},
+          {id:'chugoku',name:'中国地方',icon:'⛩️',desc:'広島・岡山・島根・鳥取・山口',color:'#E0E7FF',center:[34.6,133.0],zoom:8},
+          {id:'shikoku',name:'四国地方',icon:'🌊',desc:'愛媛・香川・高知・徳島',color:'#CCFBF1',center:[33.8,133.5],zoom:8},
+          {id:'kyushu',name:'九州・沖縄',icon:'🌋',desc:'福岡・大分・長崎・熊本・宮崎・鹿児島・沖縄',color:'#FFE4E6',center:[33.0,131.0],zoom:7},
+        ];
+        const INTERESTS=[{id:'nature',name:'自然',icon:'🌿'},{id:'museum',name:'博物館',icon:'🏛️'},{id:'shopping',name:'ショッピング',icon:'🛍️'},{id:'food',name:'グルメ',icon:'🍜'},{id:'activity',name:'アクティビティ',icon:'🎢'},{id:'culture',name:'文化体験',icon:'🎎'}];
+
+        // ===== EXPANDED AREAS with lat/lng =====
+        const AREAS={
+          hokkaido:{prefectures:[{id:'hk',name:'北海道',cities:[
+            {name:'札幌',lat:43.06,lng:141.35},{name:'小樽',lat:43.19,lng:140.99},{name:'函館',lat:41.77,lng:140.73},{name:'旭川',lat:43.77,lng:142.37},{name:'富良野',lat:43.34,lng:142.38},{name:'登別',lat:42.41,lng:141.11},{name:'知床',lat:44.07,lng:145.00},{name:'ニセコ',lat:42.87,lng:140.69}
+          ]}]},
+          tohoku:{prefectures:[{id:'ao',name:'青森県',cities:[{name:'青森',lat:40.82,lng:140.74},{name:'弘前',lat:40.60,lng:140.47}]},{id:'iw',name:'岩手県',cities:[{name:'盛岡',lat:39.70,lng:141.15},{name:'平泉',lat:38.99,lng:141.11}]},{id:'my',name:'宮城県',cities:[{name:'仙台',lat:38.27,lng:140.87},{name:'松島',lat:38.37,lng:141.06}]},{id:'ak',name:'秋田県',cities:[{name:'秋田',lat:39.72,lng:140.10},{name:'角館',lat:39.60,lng:140.56}]},{id:'ym',name:'山形県',cities:[{name:'山形',lat:38.25,lng:140.34},{name:'銀山温泉',lat:38.57,lng:140.53}]},{id:'fk',name:'福島県',cities:[{name:'会津若松',lat:37.49,lng:139.93},{name:'猪苗代',lat:37.56,lng:140.10}]}]},
+          kanto:{prefectures:[{id:'tk',name:'東京都',cities:[{name:'渋谷',lat:35.66,lng:139.70},{name:'浅草',lat:35.71,lng:139.80},{name:'秋葉原',lat:35.70,lng:139.77},{name:'原宿',lat:35.67,lng:139.71},{name:'上野',lat:35.71,lng:139.77},{name:'豊洲',lat:35.65,lng:139.79},{name:'港区',lat:35.66,lng:139.75},{name:'東京駅',lat:35.68,lng:139.77},{name:'新宿',lat:35.69,lng:139.70},{name:'池袋',lat:35.73,lng:139.71}]},{id:'kn',name:'神奈川県',cities:[{name:'横浜',lat:35.44,lng:139.64},{name:'鎌倉',lat:35.32,lng:139.55},{name:'箱根',lat:35.23,lng:139.11},{name:'江ノ島',lat:35.30,lng:139.48}]},{id:'cb',name:'千葉県',cities:[{name:'舞浜',lat:35.63,lng:139.88},{name:'成田',lat:35.78,lng:140.32}]},{id:'st',name:'埼玉県',cities:[{name:'川越',lat:35.93,lng:139.49},{name:'秩父',lat:35.99,lng:139.07}]},{id:'gm',name:'群馬県',cities:[{name:'草津温泉',lat:36.62,lng:138.60}]},{id:'tc',name:'栃木県',cities:[{name:'日光',lat:36.75,lng:139.60}]}]},
+          chubu:{prefectures:[{id:'ai',name:'愛知県',cities:[{name:'名古屋',lat:35.18,lng:136.91},{name:'犬山',lat:35.38,lng:136.94}]},{id:'is',name:'石川県',cities:[{name:'金沢',lat:36.56,lng:136.66},{name:'能登',lat:37.05,lng:136.96}]},{id:'ng',name:'長野県',cities:[{name:'松本',lat:36.24,lng:137.97},{name:'軽井沢',lat:36.35,lng:138.60},{name:'上高地',lat:36.25,lng:137.63}]},{id:'ni',name:'新潟県',cities:[{name:'新潟',lat:37.90,lng:139.02},{name:'越後湯沢',lat:36.93,lng:138.81}]},{id:'gi',name:'岐阜県',cities:[{name:'高山',lat:36.14,lng:137.25},{name:'白川郷',lat:36.26,lng:136.91}]},{id:'sz',name:'静岡県',cities:[{name:'熱海',lat:35.10,lng:139.07},{name:'浜松',lat:34.71,lng:137.73}]},{id:'ty',name:'富山県',cities:[{name:'富山',lat:36.69,lng:137.21}]}]},
+          kansai:{prefectures:[{id:'os',name:'大阪府',cities:[{name:'難波',lat:34.66,lng:135.50},{name:'USJ',lat:34.67,lng:135.43},{name:'梅田',lat:34.70,lng:135.50},{name:'天王寺',lat:34.65,lng:135.52}]},{id:'ky',name:'京都府',cities:[{name:'伏見',lat:34.97,lng:135.77},{name:'嵐山',lat:35.01,lng:135.68},{name:'金閣寺',lat:35.04,lng:135.73},{name:'祇園',lat:35.00,lng:135.78}]},{id:'nr',name:'奈良県',cities:[{name:'奈良公園',lat:34.69,lng:135.84},{name:'吉野',lat:34.40,lng:135.86}]},{id:'hg',name:'兵庫県',cities:[{name:'神戸',lat:34.69,lng:135.20},{name:'姫路',lat:34.84,lng:134.69},{name:'城崎温泉',lat:35.63,lng:134.81}]},{id:'sg',name:'滋賀県',cities:[{name:'大津',lat:35.00,lng:135.87}]},{id:'wk',name:'和歌山県',cities:[{name:'白浜',lat:33.68,lng:135.35},{name:'高野山',lat:34.21,lng:135.58}]}]},
+          chugoku:{prefectures:[{id:'hr',name:'広島県',cities:[{name:'広島',lat:34.40,lng:132.46},{name:'宮島',lat:34.30,lng:132.32},{name:'尾道',lat:34.41,lng:133.21}]},{id:'ok2',name:'岡山県',cities:[{name:'倉敷',lat:34.59,lng:133.77},{name:'岡山',lat:34.66,lng:133.92}]},{id:'sm',name:'島根県',cities:[{name:'出雲',lat:35.37,lng:132.75},{name:'松江',lat:35.47,lng:133.05}]},{id:'tt',name:'鳥取県',cities:[{name:'鳥取砂丘',lat:35.54,lng:134.23}]},{id:'yg',name:'山口県',cities:[{name:'下関',lat:33.96,lng:130.94},{name:'萩',lat:34.41,lng:131.40}]}]},
+          shikoku:{prefectures:[{id:'eh',name:'愛媛県',cities:[{name:'道後温泉',lat:33.85,lng:132.79},{name:'松山',lat:33.84,lng:132.77}]},{id:'kg',name:'香川県',cities:[{name:'高松',lat:34.34,lng:134.05},{name:'直島',lat:34.46,lng:133.99}]},{id:'kc',name:'高知県',cities:[{name:'高知',lat:33.56,lng:133.53},{name:'四万十',lat:32.99,lng:132.93}]},{id:'tk2',name:'徳島県',cities:[{name:'祖谷',lat:33.93,lng:133.97},{name:'鳴門',lat:34.17,lng:134.61}]}]},
+          kyushu:{prefectures:[{id:'fko',name:'福岡県',cities:[{name:'博多',lat:33.59,lng:130.40},{name:'太宰府',lat:33.52,lng:130.54}]},{id:'oit',name:'大分県',cities:[{name:'別府',lat:33.28,lng:131.49},{name:'湯布院',lat:33.27,lng:131.37}]},{id:'ngs',name:'長崎県',cities:[{name:'長崎',lat:32.75,lng:129.88},{name:'ハウステンボス',lat:33.09,lng:129.79}]},{id:'kmt',name:'熊本県',cities:[{name:'熊本',lat:32.80,lng:130.71},{name:'阿蘇',lat:32.88,lng:131.10}]},{id:'myz',name:'宮崎県',cities:[{name:'高千穂',lat:32.72,lng:131.31}]},{id:'kgs',name:'鹿児島県',cities:[{name:'鹿児島',lat:31.60,lng:130.56},{name:'屋久島',lat:30.37,lng:130.51}]},{id:'okn',name:'沖縄県',cities:[{name:'那覇',lat:26.33,lng:127.80},{name:'美ら海',lat:26.69,lng:127.88},{name:'石垣島',lat:24.34,lng:124.16}]}]},
+        };
+
+        // ===== PLACES with photo keywords =====
+        const PLACES={
+          hokkaido:[
+            {id:'hk1',name:'札幌時計台',category:'culture',duration:30,fee:200,hours:'8:45-17:00',age:'全年齢',area:'札幌',icon:'🕰️',lat:43.06,lng:141.35,photo:'sapporo-clock-tower',experience_type:'viewing',what_to_do:'開拓時代の歴史を見学',time_breakdown:[{label:'展示',minutes:20},{label:'撮影',minutes:10}],desc:'国重要文化財。',highlights:['写真スポット'],popular:true,safety:{level:'safe',solo_ok:true,night_ok:false,tips:['17時閉館'],emergency:'中央警察署'}},
+            {id:'hk2',name:'小樽運河',category:'nature',duration:90,fee:0,hours:'24時間',age:'全年齢',area:'小樽',icon:'🚣',lat:43.20,lng:140.99,photo:'otaru-canal-japan',experience_type:'walking',what_to_do:'運河散策＋ガラス工芸体験',time_breakdown:[{label:'散策',minutes:30},{label:'ガラス店',minutes:40},{label:'カフェ',minutes:20}],desc:'大正ロマンの運河。',highlights:['夕暮れライトアップ'],popular:true,safety:{level:'safe',solo_ok:true,night_ok:true,tips:['冬は凍結注意'],emergency:'小樽駅前交番'}},
+            {id:'hk3',name:'旭山動物園',category:'nature',duration:180,fee:1000,hours:'9:30-17:15',age:'全年齢',area:'旭川',icon:'🐧',lat:43.77,lng:142.36,photo:'penguin-zoo',experience_type:'viewing',what_to_do:'行動展示で動物を観察',time_breakdown:[{label:'ペンギン館',minutes:30},{label:'他展示',minutes:100},{label:'休憩',minutes:30}],desc:'行動展示で有名。',highlights:['ペンギン散歩'],popular:true,safety:{level:'safe',solo_ok:true,night_ok:false,tips:['冬は防寒必須'],emergency:'園内案内所'}},
+            {id:'hk4',name:'富良野ラベンダー',category:'nature',duration:120,fee:0,hours:'9:00-17:00',age:'全年齢',area:'富良野',icon:'💜',lat:43.34,lng:142.38,photo:'lavender-field-hokkaido',experience_type:'walking',what_to_do:'ラベンダー畑散策＋写真撮影',time_breakdown:[{label:'畑散策',minutes:60},{label:'撮影',minutes:30},{label:'カフェ',minutes:30}],desc:'7月が見頃。',highlights:['ファーム富田'],popular:true,safety:{level:'safe',solo_ok:true,night_ok:false,tips:['7月が最盛期'],emergency:'中富良野役場'}},
+          ],
+          tohoku:[
+            {id:'th1',name:'松島',category:'nature',duration:180,fee:0,hours:'24時間',age:'全年齢',area:'松島',icon:'🏝️',lat:38.37,lng:141.06,photo:'matsushima-japan-bay',experience_type:'walking',what_to_do:'遊覧船で島巡り＋瑞巌寺',time_breakdown:[{label:'遊覧船',minutes:50},{label:'瑞巌寺',minutes:40},{label:'食べ歩き',minutes:50}],desc:'日本三景。',highlights:['遊覧船'],popular:true,safety:{level:'safe',solo_ok:true,night_ok:false,tips:['天候で欠航'],emergency:'松島駅前'}},
+            {id:'th2',name:'銀山温泉',category:'activity',duration:150,fee:500,hours:'施設による',age:'全年齢',area:'銀山温泉',icon:'♨️',lat:38.57,lng:140.53,photo:'ginzan-onsen-winter',experience_type:'bathing',what_to_do:'大正ロマンの温泉街散策＋足湯',time_breakdown:[{label:'散策',minutes:40},{label:'入浴',minutes:50},{label:'写真',minutes:30}],desc:'レトロな温泉街。',highlights:['冬の雪景色'],popular:true,safety:{level:'safe',solo_ok:true,night_ok:true,tips:['冬季アクセス注意'],emergency:'温泉組合'}},
+            {id:'th3',name:'角館武家屋敷',category:'culture',duration:120,fee:0,hours:'24時間',age:'全年齢',area:'角館',icon:'🏯',lat:39.60,lng:140.56,photo:'kakunodate-samurai-cherry',experience_type:'walking',what_to_do:'武家屋敷通り散策＋桜並木',time_breakdown:[{label:'武家屋敷',minutes:50},{label:'桜並木',minutes:40},{label:'食事',minutes:30}],desc:'みちのくの小京都。',highlights:['春の桜'],safety:{level:'safe',solo_ok:true,night_ok:false,tips:[],emergency:'角館駅前'}},
+          ],
+          kanto:[
+            {id:'p1',name:'浅草寺',category:'culture',duration:90,fee:0,hours:'6:00-17:00',age:'全年齢',area:'浅草',icon:'⛩️',lat:35.71,lng:139.80,photo:'senso-ji-temple-tokyo',experience_type:'walking',what_to_do:'雷門撮影＋仲見世食べ歩き＋参拝',time_breakdown:[{label:'雷門',minutes:10},{label:'仲見世',minutes:40},{label:'本堂',minutes:20},{label:'周辺',minutes:20}],desc:'東京最古の寺院。',highlights:['雷門','仲見世'],popular:true,sns_point:'雷門前の提灯',safety:{level:'safe',solo_ok:true,night_ok:false,tips:['17時閉店多い'],emergency:'浅草交番'}},
+            {id:'p2',name:'チームラボプラネッツ',category:'museum',duration:120,fee:3200,hours:'9:00-21:00',age:'13歳以上',area:'豊洲',icon:'🎨',lat:35.65,lng:139.79,photo:'teamlab-digital-art',experience_type:'hands_on',what_to_do:'裸足で水を歩くデジタルアート',time_breakdown:[{label:'準備',minutes:15},{label:'体験',minutes:75},{label:'撮影',minutes:30}],desc:'没入型ミュージアム。',highlights:['裸足で水を歩く'],popular:true,safety:{level:'safe',solo_ok:true,night_ok:true,tips:['膝丈パンツ'],emergency:'施設スタッフ'}},
+            {id:'p3',name:'渋谷スクランブル交差点',category:'shopping',duration:60,fee:0,hours:'24時間',age:'全年齢',area:'渋谷',icon:'🚦',lat:35.66,lng:139.70,photo:'shibuya-crossing-tokyo',experience_type:'walking',what_to_do:'交差点体験＋渋谷スカイ展望',time_breakdown:[{label:'交差点',minutes:15},{label:'渋谷スカイ',minutes:30},{label:'散策',minutes:15}],desc:'世界最大級の交差点。',highlights:['渋谷スカイ'],safety:{level:'caution',solo_ok:true,night_ok:false,tips:['夜は人混み注意'],emergency:'渋谷駅前交番'}},
+            {id:'p4',name:'上野動物園',category:'nature',duration:180,fee:600,hours:'9:30-17:00',age:'全年齢',area:'上野',icon:'🐼',lat:35.72,lng:139.77,photo:'ueno-zoo-panda',experience_type:'viewing',what_to_do:'パンダ見学＋350種の動物',time_breakdown:[{label:'パンダ',minutes:30},{label:'東園',minutes:50},{label:'西園',minutes:50},{label:'休憩',minutes:30}],desc:'日本最古の動物園。',highlights:['中学生以下無料'],safety:{level:'safe',solo_ok:true,night_ok:false,tips:['中学生以下無料'],emergency:'園内案内所'}},
+            {id:'p5',name:'東京タワー',category:'activity',duration:90,fee:1200,hours:'9:00-23:00',age:'全年齢',area:'港区',icon:'🗼',lat:35.66,lng:139.75,photo:'tokyo-tower-night',experience_type:'viewing',what_to_do:'展望台から東京一望',time_breakdown:[{label:'メインデッキ',minutes:30},{label:'トップ',minutes:20},{label:'ショップ',minutes:20}],desc:'東京のシンボル。',highlights:['夜景'],safety:{level:'safe',solo_ok:true,night_ok:true,tips:[],emergency:'施設案内所'}},
+            {id:'p6',name:'ラーメンストリート',category:'food',duration:60,fee:1200,hours:'10:00-23:00',age:'全年齢',area:'東京駅',icon:'🍜',lat:35.68,lng:139.77,photo:'tokyo-ramen-bowl',experience_type:'dining',what_to_do:'名店ラーメン食べ比べ',time_breakdown:[{label:'並び',minutes:20},{label:'食事',minutes:25},{label:'巡り',minutes:15}],desc:'人気ラーメン集結。',highlights:['駅ナカ'],safety:{level:'safe',solo_ok:true,night_ok:true,tips:['11時前が空き'],emergency:'東京駅案内所'}},
+            {id:'p7',name:'秋葉原電気街',category:'shopping',duration:150,fee:0,hours:'10:00-22:00',age:'13歳以上',area:'秋葉原',icon:'🎮',lat:35.70,lng:139.77,photo:'akihabara-neon-anime',experience_type:'walking',what_to_do:'アニメショップ＋ゲーセン',time_breakdown:[{label:'ショップ',minutes:60},{label:'ゲーセン',minutes:40},{label:'他',minutes:50}],desc:'アニメの聖地。',highlights:['メイドカフェ'],safety:{level:'caution',solo_ok:true,night_ok:false,tips:['キャッチ無視'],emergency:'万世橋交番'}},
+            {id:'p8',name:'明治神宮',category:'culture',duration:90,fee:0,hours:'日の出-日没',age:'全年齢',area:'原宿',icon:'🌲',lat:35.68,lng:139.70,photo:'meiji-shrine-forest-tokyo',experience_type:'walking',what_to_do:'鎮守の森散策＋参拝',time_breakdown:[{label:'参道',minutes:20},{label:'参拝',minutes:20},{label:'御苑',minutes:30},{label:'御朱印',minutes:10}],desc:'都心の森。',highlights:['森林浴'],safety:{level:'safe',solo_ok:true,night_ok:false,tips:['日没閉門'],emergency:'原宿駅前交番'}},
+            {id:'p9',name:'鎌倉大仏',category:'culture',duration:60,fee:300,hours:'8:00-17:30',age:'全年齢',area:'鎌倉',icon:'🗿',lat:35.32,lng:139.54,photo:'kamakura-great-buddha',experience_type:'viewing',what_to_do:'大仏拝観＋胎内見学',time_breakdown:[{label:'拝観',minutes:20},{label:'胎内',minutes:10},{label:'散策',minutes:20}],desc:'13mの大仏。',highlights:['胎内に入れる'],safety:{level:'safe',solo_ok:true,night_ok:false,tips:[],emergency:'鎌倉警察署'}},
+            {id:'p10',name:'箱根温泉',category:'activity',duration:180,fee:1500,hours:'施設による',age:'全年齢',area:'箱根',icon:'♨️',lat:35.23,lng:139.11,photo:'hakone-hot-spring-mountain',experience_type:'bathing',what_to_do:'温泉＋大涌谷＋ロープウェイ',time_breakdown:[{label:'温泉',minutes:60},{label:'大涌谷',minutes:50},{label:'ロープウェイ',minutes:30},{label:'休憩',minutes:20}],desc:'関東代表の温泉。',highlights:['黒たまご'],safety:{level:'safe',solo_ok:true,night_ok:false,tips:['東京から80分'],emergency:'箱根案内所'}},
+            {id:'p11',name:'日光東照宮',category:'culture',duration:120,fee:1300,hours:'8:00-17:00',age:'全年齢',area:'日光',icon:'🏛️',lat:36.76,lng:139.60,photo:'nikko-toshogu-shrine',experience_type:'viewing',what_to_do:'世界遺産の豪華絢爛な社殿見学',time_breakdown:[{label:'陽明門',minutes:30},{label:'本殿',minutes:30},{label:'境内',minutes:40}],desc:'世界遺産。',highlights:['眠り猫','三猿'],popular:true,safety:{level:'safe',solo_ok:true,night_ok:false,tips:['東京から2時間'],emergency:'日光案内所'}},
+          ],
+          chubu:[
+            {id:'cb1',name:'名古屋城',category:'culture',duration:90,fee:500,hours:'9:00-16:30',age:'全年齢',area:'名古屋',icon:'🏯',lat:35.19,lng:136.90,photo:'nagoya-castle-japan',experience_type:'viewing',what_to_do:'天守閣と本丸御殿',time_breakdown:[{label:'天守',minutes:30},{label:'御殿',minutes:40},{label:'城内',minutes:20}],desc:'金のしゃちほこ。',highlights:['本丸御殿'],popular:true,safety:{level:'safe',solo_ok:true,night_ok:false,tips:[],emergency:'管理事務所'}},
+            {id:'cb2',name:'白川郷',category:'culture',duration:180,fee:0,hours:'24時間',age:'全年齢',area:'白川郷',icon:'🏠',lat:36.26,lng:136.91,photo:'shirakawago-village-snow',experience_type:'walking',what_to_do:'合掌造り散策＋展望台',time_breakdown:[{label:'散策',minutes:60},{label:'展望台',minutes:30},{label:'民家',minutes:40},{label:'カフェ',minutes:30}],desc:'世界遺産。',highlights:['冬のライトアップ'],popular:true,safety:{level:'safe',solo_ok:true,night_ok:false,tips:['バス少ない'],emergency:'白川村役場'}},
+            {id:'cb3',name:'兼六園',category:'nature',duration:90,fee:320,hours:'7:00-18:00',age:'全年齢',area:'金沢',icon:'🌸',lat:36.56,lng:136.66,photo:'kenrokuen-garden-kanazawa',experience_type:'walking',what_to_do:'日本三名園散策＋抹茶',time_breakdown:[{label:'庭園',minutes:50},{label:'茶室',minutes:20},{label:'撮影',minutes:20}],desc:'日本三名園。',highlights:['雪吊り'],popular:true,safety:{level:'safe',solo_ok:true,night_ok:false,tips:[],emergency:'金沢中警察署'}},
+            {id:'cb4',name:'上高地',category:'nature',duration:240,fee:0,hours:'日中',age:'全年齢',area:'上高地',icon:'🏔️',lat:36.25,lng:137.63,photo:'kamikochi-alps-japan',experience_type:'walking',what_to_do:'河童橋＋大正池ハイキング',time_breakdown:[{label:'河童橋',minutes:30},{label:'ハイキング',minutes:120},{label:'休憩',minutes:60}],desc:'北アルプスの絶景。',highlights:['河童橋から穂高連峰'],safety:{level:'safe',solo_ok:true,night_ok:false,tips:['マイカー規制'],emergency:'上高地ビジターセンター'}},
+          ],
+          kansai:[
+            {id:'ks1',name:'伏見稲荷大社',category:'culture',duration:120,fee:0,hours:'24時間',age:'全年齢',area:'伏見',icon:'⛩️',lat:34.97,lng:135.77,photo:'fushimi-inari-torii-kyoto',experience_type:'walking',what_to_do:'千本鳥居ハイク',time_breakdown:[{label:'鳥居',minutes:40},{label:'山頂',minutes:50},{label:'参道店',minutes:20}],desc:'千本鳥居で有名。',highlights:['朝が空く'],popular:true,sns_point:'朝7時の鳥居',safety:{level:'safe',solo_ok:true,night_ok:false,tips:['歩きやすい靴'],emergency:'社務所'}},
+            {id:'ks2',name:'道頓堀',category:'food',duration:120,fee:0,hours:'24時間',age:'全年齢',area:'難波',icon:'🦐',lat:34.67,lng:135.50,photo:'dotonbori-osaka-neon',experience_type:'dining',what_to_do:'たこ焼き食べ歩き＋グリコ看板',time_breakdown:[{label:'食べ歩き',minutes:60},{label:'グリコ',minutes:15},{label:'商店街',minutes:35}],desc:'大阪グルメの宝庫。',highlights:['グリコ看板'],popular:true,safety:{level:'caution',solo_ok:true,night_ok:false,tips:['21時までに'],emergency:'道頓堀交番'}},
+            {id:'ks3',name:'金閣寺',category:'culture',duration:60,fee:500,hours:'9:00-17:00',age:'全年齢',area:'金閣寺',icon:'🏛️',lat:35.04,lng:135.73,photo:'kinkakuji-golden-pavilion',experience_type:'viewing',what_to_do:'金箔舎利殿＋庭園',time_breakdown:[{label:'舎利殿',minutes:15},{label:'庭園',minutes:25},{label:'御朱印',minutes:10}],desc:'世界遺産。',highlights:['鏡湖池'],popular:true,safety:{level:'safe',solo_ok:true,night_ok:false,tips:[],emergency:'事務所'}},
+            {id:'ks4',name:'奈良公園',category:'nature',duration:120,fee:0,hours:'24時間',age:'全年齢',area:'奈良公園',icon:'🦌',lat:34.69,lng:135.84,photo:'nara-park-deer-japan',experience_type:'hands_on',what_to_do:'鹿と触れ合い＋東大寺',time_breakdown:[{label:'鹿',minutes:30},{label:'東大寺',minutes:40},{label:'春日大社',minutes:30},{label:'休憩',minutes:20}],desc:'1200頭の鹿。',highlights:['鹿せんべい'],safety:{level:'safe',solo_ok:true,night_ok:false,tips:['食べ物袋注意'],emergency:'管理事務所'}},
+            {id:'ks5',name:'USJ',category:'activity',duration:480,fee:8600,hours:'9:00-21:00',age:'全年齢',area:'USJ',icon:'🎢',lat:34.67,lng:135.43,photo:'universal-studios-japan',experience_type:'active',what_to_do:'アトラクション＋ショー1日',time_breakdown:[{label:'ニンテンドー',minutes:120},{label:'ハリポッター',minutes:90},{label:'他',minutes:120},{label:'食事',minutes:60},{label:'ショー',minutes:60}],desc:'世界的テーマパーク。',highlights:['ニンテンドーワールド'],popular:true,safety:{level:'safe',solo_ok:true,night_ok:true,tips:['モバイルバッテリー'],emergency:'インフォメーション'}},
+            {id:'ks6',name:'姫路城',category:'culture',duration:120,fee:1000,hours:'9:00-17:00',age:'全年齢',area:'姫路',icon:'🏯',lat:34.84,lng:134.69,photo:'himeji-castle-japan',experience_type:'viewing',what_to_do:'天守閣見学＋城内散策',time_breakdown:[{label:'天守',minutes:40},{label:'城内',minutes:40},{label:'庭園',minutes:30}],desc:'白鷺城。世界遺産。',highlights:['日本最大の天守'],popular:true,safety:{level:'safe',solo_ok:true,night_ok:false,tips:[],emergency:'管理事務所'}},
+          ],
+          chugoku:[
+            {id:'cg1',name:'厳島神社',category:'culture',duration:120,fee:300,hours:'6:30-18:00',age:'全年齢',area:'宮島',icon:'⛩️',lat:34.30,lng:132.32,photo:'itsukushima-shrine-torii',experience_type:'walking',what_to_do:'海上大鳥居＋参拝＋もみじ饅頭',time_breakdown:[{label:'フェリー',minutes:20},{label:'参拝',minutes:40},{label:'食べ歩き',minutes:40}],desc:'世界遺産。',highlights:['満潮干潮で変化'],popular:true,safety:{level:'safe',solo_ok:true,night_ok:false,tips:['フェリー最終確認'],emergency:'宮島案内所'}},
+            {id:'cg2',name:'出雲大社',category:'culture',duration:90,fee:0,hours:'6:00-20:00',age:'全年齢',area:'出雲',icon:'⛩️',lat:35.40,lng:132.69,photo:'izumo-taisha-shrine',experience_type:'walking',what_to_do:'縁結び参拝＋神門通り散策',time_breakdown:[{label:'参拝',minutes:30},{label:'境内',minutes:30},{label:'門前町',minutes:30}],desc:'縁結びの神様。',highlights:['大注連縄'],popular:true,safety:{level:'safe',solo_ok:true,night_ok:false,tips:[],emergency:'社務所'}},
+          ],
+          shikoku:[
+            {id:'sk1',name:'道後温泉',category:'activity',duration:90,fee:460,hours:'6:00-23:00',age:'全年齢',area:'道後温泉',icon:'♨️',lat:33.85,lng:132.79,photo:'dogo-onsen-matsuyama',experience_type:'bathing',what_to_do:'本館入浴＋温泉街散策',time_breakdown:[{label:'入浴',minutes:40},{label:'散策',minutes:30},{label:'足湯',minutes:20}],desc:'日本最古の温泉。',highlights:['重要文化財'],popular:true,safety:{level:'safe',solo_ok:true,night_ok:true,tips:['タオル現地購入可'],emergency:'道後温泉事務所'}},
+            {id:'sk2',name:'直島アート',category:'museum',duration:240,fee:1050,hours:'10:00-17:00',age:'全年齢',area:'直島',icon:'🎨',lat:34.46,lng:133.99,photo:'naoshima-art-island-pumpkin',experience_type:'viewing',what_to_do:'現代アート巡り＋かぼちゃオブジェ',time_breakdown:[{label:'地中美術館',minutes:60},{label:'家プロジェクト',minutes:60},{label:'かぼちゃ',minutes:30},{label:'移動',minutes:60}],desc:'現代アートの島。',highlights:['草間彌生のかぼちゃ'],popular:true,safety:{level:'safe',solo_ok:true,night_ok:false,tips:['フェリー時刻確認'],emergency:'直島案内所'}},
+          ],
+          kyushu:[
+            {id:'ky1',name:'太宰府天満宮',category:'culture',duration:90,fee:0,hours:'6:00-19:00',age:'全年齢',area:'太宰府',icon:'⛩️',lat:33.52,lng:130.54,photo:'dazaifu-tenmangu-shrine',experience_type:'walking',what_to_do:'参道で梅ヶ枝餅＋参拝',time_breakdown:[{label:'参道',minutes:30},{label:'本殿',minutes:20},{label:'庭園',minutes:25},{label:'御朱印',minutes:15}],desc:'学問の神様。',highlights:['梅ヶ枝餅'],popular:true,safety:{level:'safe',solo_ok:true,night_ok:false,tips:[],emergency:'社務所'}},
+            {id:'ky2',name:'別府温泉地獄巡り',category:'activity',duration:150,fee:2200,hours:'8:00-17:00',age:'全年齢',area:'別府',icon:'♨️',lat:33.32,lng:131.47,photo:'beppu-hot-spring-hell',experience_type:'viewing',what_to_do:'7つの地獄温泉巡り＋足湯',time_breakdown:[{label:'地獄巡り',minutes:90},{label:'足湯',minutes:30},{label:'土産',minutes:30}],desc:'7つの地獄温泉。',highlights:['海地獄の青'],popular:true,safety:{level:'safe',solo_ok:true,night_ok:false,tips:['共通券がお得'],emergency:'別府駅案内所'}},
+            {id:'ky3',name:'美ら海水族館',category:'nature',duration:180,fee:2180,hours:'8:30-18:30',age:'全年齢',area:'美ら海',icon:'🐠',lat:26.69,lng:127.88,photo:'churaumi-aquarium-okinawa',experience_type:'viewing',what_to_do:'ジンベエザメ水槽＋イルカショー',time_breakdown:[{label:'水槽',minutes:40},{label:'他',minutes:30},{label:'イルカ',minutes:30},{label:'公園',minutes:40},{label:'休憩',minutes:20}],desc:'ジンベエザメが泳ぐ。',highlights:['16時以降割引'],popular:true,safety:{level:'safe',solo_ok:true,night_ok:false,tips:['那覇から車2時間'],emergency:'管理センター'}},
+          ],
+        };
+        const ZONES={kanto:{'tokyo-east':{label:'浅草・上野・秋葉原'},'tokyo-west':{label:'渋谷・原宿'},'tokyo-central':{label:'東京駅・港区・豊洲'},'kanagawa-coast':{label:'鎌倉・江ノ島'},'kanagawa-west':{label:'箱根'},'tochigi':{label:'日光'}}};
+        const TRANSPORT={kanto:{'浅草-豊洲':{method:'🚃',time:20,line:'メトロ',fee:250},'浅草-渋谷':{method:'🚃',time:30,line:'銀座線',fee:200},'浅草-上野':{method:'🚶',time:15,line:'徒歩',fee:0},'浅草-港区':{method:'🚃',time:25,line:'浅草線',fee:280},'浅草-東京駅':{method:'🚃',time:15,line:'銀座線',fee:170},'浅草-秋葉原':{method:'🚃',time:10,line:'TX',fee:170},'浅草-原宿':{method:'🚃',time:30,line:'銀座線→半蔵門線',fee:200},'渋谷-原宿':{method:'🚶',time:10,line:'徒歩',fee:0},'上野-秋葉原':{method:'🚃',time:5,line:'JR',fee:140},'上野-東京駅':{method:'🚃',time:7,line:'JR',fee:160},'豊洲-港区':{method:'🚃',time:15,line:'ゆりかもめ',fee:250},'東京駅-鎌倉':{method:'🚃',time:55,line:'横須賀線',fee:940},'東京駅-箱根':{method:'🚃',time:80,line:'新幹線→登山鉄道',fee:3500},'東京駅-日光':{method:'🚃',time:120,line:'新幹線→東武',fee:4500},default:{method:'🚃',time:30,line:'公共交通',fee:300}},default:{default:{method:'🚃',time:45,line:'公共交通',fee:500}}};
+        const getTr=(rg,from,to)=>{if(!from||!to||from===to)return null;const rd=TRANSPORT[rg]||TRANSPORT.default;return rd[from+'-'+to]||rd[to+'-'+from]||rd.default||TRANSPORT.default.default;};
+        const HOTELS={kanto:[{id:'h1',name:'サンルート浅草',price:8500,area:'浅草',icon:'🏨'},{id:'h2',name:'渋谷ストリーム',price:12000,area:'渋谷',icon:'🏨'}],kansai:[{id:'hk1',name:'グランヴィア京都',price:10500,area:'京都',icon:'🏨'}]};
+        const SLOTS=[{id:'0900',label:'9:00',period:'morning',emoji:'☀️'},{id:'1030',label:'10:30',period:'morning',emoji:'☀️'},{id:'1200',label:'12:00',period:'afternoon',emoji:'🌤'},{id:'1400',label:'14:00',period:'afternoon',emoji:'🌤'},{id:'1600',label:'16:00',period:'afternoon',emoji:'🌤'},{id:'1800',label:'18:00',period:'evening',emoji:'🌅'},{id:'2000',label:'20:00',period:'night',emoji:'🌙'}];
+        const PER={morning:'朝',afternoon:'昼',evening:'夕方',night:'夜'};
+
+        // ===== TUTORIAL DATA =====
+        const TUT_SLIDES=[
+          {icon:'🧭',title:'トリップバディへようこそ',desc:'未成年でも安心して一人旅ができるように設計された旅行プランニングアプリです。計画から実行まで、あなたの旅をサポートします。'},
+          {icon:'🧩',title:'予定Puzzling',desc:'パズルのように旅程を組み立てよう。スポットを時間枠にドラッグ＆ドロップするだけ。移動時間や費用も自動で計算されます。'},
+          {icon:'📡',title:'TravelGPS',desc:'保護者やホテルが旅程ベースで「今どこにいるはず？」を確認できる機能。GPSではなく計画から予測するので、プライバシーを守りながら安心を提供。'},
+          {icon:'📖',title:'旅のしおりを印刷',desc:'完成した旅程はしおり形式で印刷OK。緊急連絡先やFAQも一冊にまとまります。施設や保護者への共有もスムーズ。'},
+        ];
+
+        // ===== GALLERY DATA (campaigns + standard plans) =====
+        const GALLERY_PLANS=[
+          {id:'g1',title:'大学オープンキャンパス × 京都旅',desc:'京都大学・同志社大学のオープンキャンパス見学と京都観光をセットに。進路も旅も充実の2泊3日。',photo:'kyoto-university-campus',region:'kansai',days:3,badge:'campaign',tag:'🎓 進路×旅',highlights:['大学キャンパスツアー','伏見稲荷ハイク','嵐山散策','抹茶体験'],spots:['ks1','ks3'],price:35000},
+          {id:'g2',title:'農業体験 × 北海道満喫プラン',desc:'富良野の農家で3日間の収穫体験。午後は自由に北海道観光。働きながら旅する新しいスタイル。',photo:'hokkaido-farm-lavender',region:'hokkaido',days:5,badge:'campaign',tag:'🌾 農業×旅',highlights:['ラベンダー収穫','ファームステイ','小樽運河','旭山動物園'],spots:['hk2','hk3','hk4'],price:28000},
+          {id:'g3',title:'離島アート × 瀬戸内ワーケーション',desc:'直島・豊島のアートを巡りながら、カフェで課題やリモート作業。クリエイティブな島旅。',photo:'naoshima-art-island-pumpkin',region:'shikoku',days:3,badge:'campaign',tag:'🎨 アート×旅',highlights:['地中美術館','草間彌生かぼちゃ','島カフェ','フェリー旅'],spots:['sk2'],price:32000},
+          {id:'g4',title:'防災学習 × 神戸・広島歴史旅',desc:'阪神淡路大震災記念館と広島平和記念館を訪問。歴史を学びながら地元グルメも満喫。',photo:'hiroshima-peace-memorial',region:'chugoku',days:3,badge:'campaign',tag:'📚 学び×旅',highlights:['平和記念館','原爆ドーム','神戸中華街','お好み焼き'],spots:['cg1'],price:30000},
+          {id:'g5',title:'東京 王道2泊3日',desc:'浅草・渋谷・秋葉原・東京タワー。初めての東京旅行の定番ルート。',photo:'tokyo-tower-night',region:'kanto',days:3,badge:'standard',tag:'🗼 定番',highlights:['雷門','渋谷スクランブル','秋葉原','東京タワー夜景'],spots:['p1','p3','p7','p5'],price:25000},
+          {id:'g6',title:'沖縄 海と文化の3日間',desc:'美ら海水族館、首里城、国際通り。青い海と琉球文化を満喫する王道沖縄旅。',photo:'okinawa-beach-tropical',region:'kyushu',days:3,badge:'standard',tag:'🌺 南国',highlights:['美ら海水族館','首里城','国際通り','ビーチ'],spots:['ky3'],price:45000},
+        ];
+
+        // ===== TUTORIAL COMPONENT =====
+        const Tutorial=({onDone})=>{
+          const[slide,setSlide]=useState(0);
+          const s=TUT_SLIDES[slide];
+          return<div className="tut-overlay">
+            <div className="tut-card">
+              <div className="tut-icon">{s.icon}</div>
+              <div className="tut-title">{s.title}</div>
+              <div className="tut-desc">{s.desc}</div>
+              <div className="tut-dots">{TUT_SLIDES.map((_,i)=><div key={i} className={`tut-dot ${i===slide?'act':''}`}/>)}</div>
+              <div style={{display:'flex',gap:8,justifyContent:'center'}}>
+                {slide>0&&<button className="btn" onClick={()=>setSlide(slide-1)}>戻る</button>}
+                {slide<TUT_SLIDES.length-1?<button className="btn pri" onClick={()=>setSlide(slide+1)}>次へ</button>:<button className="btn pri" onClick={onDone}>はじめる</button>}
+              </div>
+              <button onClick={onDone} style={{marginTop:12,background:'none',border:'none',color:'var(--light)',fontSize:12,cursor:'pointer',fontFamily:'inherit'}}>スキップ</button>
+            </div>
+          </div>;
+        };
+
+        // ===== HOME =====
+        const Home=({onNav,hasTrip})=>{
+          return<div>
+            <div className="home-hero">
+              <div style={{fontSize:48,marginBottom:12}}>🧭</div>
+              <h1>トリップバディ</h1>
+              <p>未成年でも安心・安全に旅行を計画できるアプリ</p>
+              <div className="home-grid">
+                <div className="home-card" onClick={()=>onNav('puzzling')}>
+                  <div className="home-card-icon">🧩</div>
+                  <div className="home-card-title">予定Puzzling</div>
+                  <div className="home-card-desc">自由にスポットを組み合わせて旅程を作ろう。AIがおすすめも提案。</div>
+                </div>
+                <div className="home-card" onClick={()=>onNav('gps')}>
+                  <div className="home-card-icon">📡</div>
+                  <div className="home-card-title">TravelGPS</div>
+                  <div className="home-card-desc">保護者・施設が旅程ベースで進捗を確認。安心の見守り機能。</div>
+                </div>
+                <div className="home-card" onClick={()=>onNav('gallery')}>
+                  <div className="home-card-icon">📚</div>
+                  <div className="home-card-title">プランギャラリー</div>
+                  <div className="home-card-desc">設計済みプランやキャンペーンから選んですぐ出発。</div>
+                </div>
+                <div className="home-card" onClick={()=>onNav('profile')}>
+                  <div className="home-card-icon">👤</div>
+                  <div className="home-card-title">プロフィール</div>
+                  <div className="home-card-desc">旅行者情報の管理。保護者連絡先やアレルギー情報など。</div>
+                </div>
+              </div>
+            </div>
+            <div className="home-guide">
+              <h2 style={{fontSize:18,fontWeight:700,marginBottom:16}}>📖 使い方ガイド</h2>
+              {[
+                {n:1,t:'地方・日程・興味を選ぶ',d:'まず旅先の地方、旅行日程、興味のあるジャンルを選択します。'},
+                {n:2,t:'地図でエリアを選ぶ',d:'Leaflet地図上のマーカーをクリックして訪れたいエリアを決定。'},
+                {n:3,t:'スポットを探してリストに追加',d:'写真付きのスポットカードを見て選択。AIにおすすめを聞くこともできます。'},
+                {n:4,t:'予定Puzzlingで旅程を組み立て',d:'パズルのようにスポットを時間枠にドラッグ。移動時間も自動計算。'},
+                {n:5,t:'旅のしおりを印刷して出発！',d:'完成した旅程をしおり形式で印刷。保護者や施設と共有できます。'},
+              ].map(g=><div key={g.n} className="guide-card">
+                <div className="guide-num">{g.n}</div>
+                <div><div style={{fontWeight:700,fontSize:14}}>{g.t}</div><div style={{fontSize:12,color:'var(--muted)',marginTop:2}}>{g.d}</div></div>
+              </div>)}
+            </div>
+          </div>;
+        };
+
+        // ===== GALLERY =====
+        const Gallery=({onBack,onUse})=>{
+          const[sel,setSel]=useState(null);const[filter,setFilter]=useState('all');
+          const fl=filter==='all'?GALLERY_PLANS:GALLERY_PLANS.filter(p=>p.badge===filter);
+          return<div className="main">
+            <h1 className="page-title">📚 プランギャラリー</h1>
+            <p className="page-desc">設計済みプランやキャンペーンから旅を始めよう</p>
+            <div style={{display:'flex',gap:8,marginTop:16,marginBottom:20}}>
+              <button className={`chip ${filter==='all'?'act':''}`} onClick={()=>setFilter('all')}>すべて</button>
+              <button className={`chip ${filter==='campaign'?'act':''}`} onClick={()=>setFilter('campaign')}>🏷️ キャンペーン</button>
+              <button className={`chip ${filter==='standard'?'act':''}`} onClick={()=>setFilter('standard')}>📋 定番プラン</button>
+            </div>
+            <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(280px,1fr))',gap:16}}>
+              {fl.map(p=><div key={p.id} className="gallery-card" onClick={()=>setSel(p)}>
+                <img src={unsplash(p.photo)} alt={p.title} onError={e=>{e.target.style.background='linear-gradient(135deg,#E0E7FF,#F5F3FF)';e.target.style.height='160px';}}/>
+                <div style={{padding:16}}>
+                  <div style={{display:'flex',gap:6,marginBottom:8}}><span className={`gallery-badge ${p.badge}`}>{p.tag}</span><span style={{fontSize:11,color:'var(--light)'}}>{p.days}日間</span></div>
+                  <div style={{fontSize:16,fontWeight:700,marginBottom:4}}>{p.title}</div>
+                  <div style={{fontSize:12,color:'var(--muted)',lineHeight:1.6}}>{p.desc}</div>
+                  <div style={{display:'flex',flexWrap:'wrap',gap:4,marginTop:8}}>{p.highlights.map((h,i)=><span key={i} style={{padding:'2px 8px',background:'#F5F5F4',borderRadius:4,fontSize:10}}>✨ {h}</span>)}</div>
+                  <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginTop:12}}><div style={{fontSize:18,fontWeight:800,color:'var(--ac)'}}>¥{p.price.toLocaleString()}〜</div><span className="btn pri" style={{padding:'6px 16px',fontSize:12}}>詳しく見る</span></div>
+                </div>
+              </div>)}
+            </div>
+            <div className={`detail-overlay ${sel?'open':''}`} onClick={()=>setSel(null)}/>
+            <div className={`detail-panel ${sel?'open':''}`}>{sel&&<div>
+              <div style={{position:'relative'}}><img src={unsplash(sel.photo)} alt={sel.title} style={{width:'100%',height:200,objectFit:'cover'}}/><button onClick={()=>setSel(null)} style={{position:'absolute',top:12,right:12,width:28,height:28,background:'rgba(255,255,255,.9)',border:'none',borderRadius:14,cursor:'pointer'}}>✕</button></div>
+              <div style={{padding:20}}>
+                <span className={`gallery-badge ${sel.badge}`}>{sel.tag}</span>
+                <div style={{fontSize:20,fontWeight:700,marginTop:8}}>{sel.title}</div>
+                <div style={{fontSize:13,color:'var(--muted)',lineHeight:1.7,marginTop:8}}>{sel.desc}</div>
+                <div style={{marginTop:16}}><div style={{fontWeight:600,marginBottom:8}}>✨ 含まれる体験</div>{sel.highlights.map((h,i)=><div key={i} style={{display:'flex',gap:8,padding:'6px 0',borderBottom:'1px solid #F5F5F4'}}><span>✅</span><span style={{fontSize:13}}>{h}</span></div>)}</div>
+                <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8,marginTop:16}}>
+                  <div style={{background:'#F5F5F4',padding:10,borderRadius:8}}><div style={{fontSize:10,color:'var(--light)'}}>日程</div><div style={{fontWeight:700}}>{sel.days}日間</div></div>
+                  <div style={{background:'#F5F5F4',padding:10,borderRadius:8}}><div style={{fontSize:10,color:'var(--light)'}}>目安費用</div><div style={{fontWeight:700,color:'var(--ac)'}}>¥{sel.price.toLocaleString()}〜</div></div>
+                </div>
+                <button className="btn pri" style={{width:'100%',marginTop:16,padding:14}} onClick={()=>{onUse(sel);setSel(null);}}>このプランで旅行を計画する</button>
+                <button className="btn" style={{width:'100%',marginTop:8}} onClick={()=>setSel(null)}>閉じる</button>
+              </div>
+            </div>}</div>
+            <div style={{marginTop:24}}><button className="btn" onClick={onBack}>← ホームに戻る</button></div>
+          </div>;
+        };
+
+        // ===== PROFILE =====
+        const Profile=({onBack})=>{
+          const[name,setName]=useState('');const[age,setAge]=useState('');const[allergy,setAllergy]=useState('');const[guardianName,setGuardianName]=useState('');const[guardianTel,setGuardianTel]=useState('');const[saved,setSaved]=useState(false);
+          const save=()=>{setSaved(true);setTimeout(()=>setSaved(false),2000);};
+          return<div className="main">
+            <h1 className="page-title">👤 プロフィール</h1>
+            <p className="page-desc">旅行者情報を入力。しおりや緊急時に活用されます。</p>
+            <div className="profile-card" style={{marginTop:20}}>
+              <div style={{display:'flex',gap:20,alignItems:'center',marginBottom:20}}>
+                <div className="avatar">👤</div>
+                <div><div style={{fontSize:18,fontWeight:700}}>{name||'未設定'}</div><div style={{fontSize:13,color:'var(--muted)'}}>{age?`${age}歳`:'年齢未設定'}</div></div>
+              </div>
+              <div style={{display:'grid',gap:12}}>
+                <div><label style={{fontSize:12,fontWeight:600,display:'block',marginBottom:4}}>名前</label><input style={{width:'100%',padding:'10px 14px',border:'1px solid var(--border)',borderRadius:8,fontSize:14,fontFamily:'inherit'}} value={name} onChange={e=>setName(e.target.value)} placeholder="旅行者の名前"/></div>
+                <div><label style={{fontSize:12,fontWeight:600,display:'block',marginBottom:4}}>年齢</label><input style={{width:'100%',padding:'10px 14px',border:'1px solid var(--border)',borderRadius:8,fontSize:14,fontFamily:'inherit'}} value={age} onChange={e=>setAge(e.target.value)} placeholder="例: 16" type="number"/></div>
+                <div><label style={{fontSize:12,fontWeight:600,display:'block',marginBottom:4}}>アレルギー・持病</label><input style={{width:'100%',padding:'10px 14px',border:'1px solid var(--border)',borderRadius:8,fontSize:14,fontFamily:'inherit'}} value={allergy} onChange={e=>setAllergy(e.target.value)} placeholder="例: 甲殻類アレルギー"/></div>
+              </div>
+            </div>
+            <div className="profile-card">
+              <div style={{fontWeight:700,fontSize:15,marginBottom:12}}>👨‍👩‍👧 保護者情報</div>
+              <div style={{display:'grid',gap:12}}>
+                <div><label style={{fontSize:12,fontWeight:600,display:'block',marginBottom:4}}>保護者名</label><input style={{width:'100%',padding:'10px 14px',border:'1px solid var(--border)',borderRadius:8,fontSize:14,fontFamily:'inherit'}} value={guardianName} onChange={e=>setGuardianName(e.target.value)} placeholder="保護者の名前"/></div>
+                <div><label style={{fontSize:12,fontWeight:600,display:'block',marginBottom:4}}>緊急連絡先</label><input style={{width:'100%',padding:'10px 14px',border:'1px solid var(--border)',borderRadius:8,fontSize:14,fontFamily:'inherit'}} value={guardianTel} onChange={e=>setGuardianTel(e.target.value)} placeholder="090-XXXX-XXXX" type="tel"/></div>
+              </div>
+            </div>
+            <div style={{display:'flex',gap:12,marginTop:16}}>
+              <button className="btn" onClick={onBack}>← ホームに戻る</button>
+              <button className="btn pri" onClick={save}>{saved?'✅ 保存しました':'💾 保存する'}</button>
+            </div>
+          </div>;
+        };
+
+        // ===== FAQ DATA =====
+        const FAQ={
+          traveler:[
+            {q:'道に迷ったらどうする？',a:'Google マップで現在地を確認。駅やコンビニで道を聞くのが確実。交番でも親切に教えてもらえます。'},
+            {q:'電車に乗り遅れたら？',a:'次の電車を待てばOK。特急券を買っていた場合は窓口で後続便に変更できます（無料の場合も）。'},
+            {q:'体調が悪くなったら？',a:'近くのドラッグストアで薬を購入するか、ホテルに戻って休みましょう。症状がひどい場合は#7119（救急相談）に電話。'},
+            {q:'お金が足りなくなったら？',a:'コンビニATMで引き出せます。保護者に連絡してモバイル決済で送金してもらう方法も。'},
+            {q:'スマホの充電がなくなったら？',a:'コンビニでモバイルバッテリーをレンタル（ChargeSPOT等）。カフェやファストフード店にもコンセントがあることも。'},
+            {q:'荷物をなくしたら？',a:'すぐに最寄りの交番に届け出。電車内の忘れ物は各鉄道会社の忘れ物センターに連絡。'},
+            {q:'天候が急変したら？',a:'コンビニでビニール傘を購入。台風等の場合はホテルに戻り、無理に移動しないこと。'},
+            {q:'知らない人に声をかけられたら？',a:'無視してOK。しつこい場合は近くのお店やコンビニに入りましょう。困ったら110番。'},
+          ],
+          guardian:[
+            {q:'子どもと連絡が取れない場合は？',a:'まず本人のスマホに複数回連絡。繋がらない場合は宿泊先ホテルに確認。それでも不通なら最寄りの警察署（110）に相談。'},
+            {q:'予定が大幅に変わった連絡が来たら？',a:'安全確認を最優先に。理由を聞いた上で、新しいプランが安全であれば柔軟に対応。不安があれば無理せず帰路を促す。'},
+            {q:'緊急時の連絡フローは？',a:'① 本人に連絡 → ② ホテルに連絡 → ③ 現地の警察（110）→ ④ 救急（119）の順。事前にホテルの電話番号を控えておく。'},
+            {q:'子どもが帰りの電車に間に合わない場合は？',a:'落ち着いて次の便を案内。最終便も逃した場合はホテルにもう1泊するか、タクシーの利用を検討。事前に帰路の最終便を共有しておく。'},
+            {q:'事故やケガの報告があった場合は？',a:'まず状態を確認。軽傷ならドラッグストアで応急処置。受診が必要なら#7119で最寄りの病院を案内してもらう。'},
+          ],
+          hotel:[
+            {q:'未成年のみのチェックイン対応は？',a:'保護者の同意書（または電話確認）が必要なケースが多いです。事前に保護者から宿泊施設へ連絡し、宿泊同意を伝えておくとスムーズです。'},
+            {q:'深夜に帰館した場合の対応は？',a:'館内の安全のため、23時以降のオートロック対応を事前に案内。緊急連絡先をフロントに共有しておくと安心です。'},
+            {q:'体調不良の宿泊者への対応は？',a:'フロントに申し出てもらい、必要に応じて最寄りの医療機関を案内。保護者の緊急連絡先に一報を入れましょう。'},
+            {q:'保護者から問い合わせがあった場合は？',a:'宿泊者本人の同意のもと、チェックイン状況や在館情報をお伝えできます。事前に保護者情報を登録しておくとスムーズ。'},
+            {q:'外出時の鍵管理は？',a:'カードキーの紛失防止のため、フロント預かりも選択肢に。再発行手数料がかかる場合があるので事前に案内。'},
+          ],
+        };
+
+        // ===== COMPONENTS =====
+        const Header=({onG,onHome})=><div className="header no-print"><div className="logo" onClick={onHome}><div className="logo-mark">🧭</div><span className="logo-text">トリップバディ</span></div><div style={{display:'flex',gap:8,alignItems:'center'}}><button className="btn" style={{background:'#1C1917',color:'#fff',border:'none',fontSize:11,borderRadius:24}} onClick={onG}>📡 TravelGPS</button></div></div>;
+
+        const RegionStep=({sel,onSel,onNext})=><div className="main" style={{paddingBottom:80}}><h1 className="page-title">どの地方を旅しますか？</h1><p className="page-desc">行きたい地方を選んでください</p><div className="card-grid">{REGIONS.map(r=><div key={r.id} className={`card ${sel===r.id?'sel':''}`} onClick={()=>onSel(r.id)}><div className="card-icon">{r.icon}</div><div className="card-title">{r.name}</div><div className="card-desc">{r.desc}</div></div>)}</div><div className="nav-footer no-print"><span style={{fontSize:13,color:'var(--muted)'}}>{sel?'選択済':'地方を選択'}</span><button className="btn pri" disabled={!sel} onClick={onNext}>次へ</button></div></div>;
+
+        const DateStep=({dates,onSel,onNext,onBack})=>{
+          const[month,setMonth]=useState(new Date(2025,2,1));
+          const dim=new Date(month.getFullYear(),month.getMonth()+1,0).getDate();
+          const fd=new Date(month.getFullYear(),month.getMonth(),1).getDay();
+          const days=[];for(let i=0;i<fd;i++)days.push(null);for(let i=1;i<=dim;i++)days.push(i);
+          const isSel=d=>d&&dates.some(dt=>dt.getDate()===d&&dt.getMonth()===month.getMonth());
+          const isRange=d=>{if(!d||dates.length!==2)return false;const date=new Date(month.getFullYear(),month.getMonth(),d);return date>dates[0]&&date<dates[1];};
+          const click=d=>{if(!d)return;const date=new Date(month.getFullYear(),month.getMonth(),d);if(dates.length===0||dates.length===2)onSel([date]);else onSel([...dates,date].sort((a,b)=>a-b));};
+          return<div className="main" style={{paddingBottom:80}}><h1 className="page-title">いつ旅行しますか？</h1>
+            <div style={{maxWidth:400,margin:'20px auto',background:'#fff',borderRadius:12,padding:20,border:'1px solid var(--border)'}}>
+              <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:16}}><button className="btn" onClick={()=>setMonth(new Date(month.getFullYear(),month.getMonth()-1,1))}>◀</button><span style={{fontWeight:700}}>{month.getFullYear()}年{month.getMonth()+1}月</span><button className="btn" onClick={()=>setMonth(new Date(month.getFullYear(),month.getMonth()+1,1))}>▶</button></div>
+              <div style={{display:'grid',gridTemplateColumns:'repeat(7,1fr)',gap:4,textAlign:'center',fontSize:12}}>{['日','月','火','水','木','金','土'].map(d=><div key={d} style={{fontWeight:600,color:'var(--muted)',padding:4}}>{d}</div>)}{days.map((d,i)=><div key={i} onClick={()=>click(d)} style={{padding:8,borderRadius:8,cursor:d?'pointer':'default',background:isSel(d)?'var(--ac)':isRange(d)?'#DBEAFE':'transparent',color:isSel(d)?'#fff':d?'#1C1917':'transparent',fontWeight:isSel(d)?700:400}}>{d||''}</div>)}</div>
+              {dates.length>0&&<div style={{marginTop:12,padding:8,background:'#F5F5F4',borderRadius:8,fontSize:13,textAlign:'center'}}>{dates[0].getMonth()+1}/{dates[0].getDate()}{dates.length===2&&` 〜 ${dates[1].getMonth()+1}/${dates[1].getDate()}`}</div>}
+            </div>
+            <div className="nav-footer no-print"><span style={{fontSize:13}}>{dates.length===2?`${Math.ceil((dates[1]-dates[0])/86400000)}泊`:''}</span><div style={{display:'flex',gap:8}}><button className="btn" onClick={onBack}>戻る</button><button className="btn pri" disabled={dates.length!==2} onClick={onNext}>次へ</button></div></div></div>;
+        };
+
+        const InterestStep=({sel,onTog,onNext,onBack})=><div className="main" style={{paddingBottom:80}}><h1 className="page-title">何に興味がありますか？</h1><div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(120px,1fr))',gap:12,marginTop:20}}>{INTERESTS.map(i=><div key={i.id} onClick={()=>onTog(i.id)} style={{padding:20,background:sel.includes(i.id)?'#EFF6FF':'#fff',border:`2px solid ${sel.includes(i.id)?'var(--ac)':'var(--border)'}`,borderRadius:'var(--radius)',textAlign:'center',cursor:'pointer'}}><div style={{fontSize:28}}>{i.icon}</div><div style={{fontSize:12,fontWeight:600,marginTop:4}}>{i.name}</div></div>)}</div><div className="nav-footer no-print"><span style={{fontSize:13}}>{sel.length}個</span><div style={{display:'flex',gap:8}}><button className="btn" onClick={onBack}>戻る</button><button className="btn pri" onClick={onNext}>次へ</button></div></div></div>;
+
+        // ===== AREA STEP WITH LEAFLET =====
+        const AreaStep=({region,sel,onTog,onNext,onBack})=>{
+          const mapRef=useRef(null);const mapInst=useRef(null);const markersRef=useRef([]);
+          const rd=AREAS[region];const rg=REGIONS.find(r=>r.id===region);
+          useEffect(()=>{
+            if(!rd||!mapRef.current)return;
+            if(mapInst.current){mapInst.current.remove();mapInst.current=null;}
+            const map=L.map(mapRef.current).setView(rg.center||[36,138],rg.zoom||7);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'&copy; OSM'}).addTo(map);
+            mapInst.current=map;
+            const ms=[];
+            rd.prefectures.forEach(p=>{p.cities.forEach(c=>{
+              if(!c.lat)return;
+              const isSel=sel.includes(c.name);
+              const icon=L.divIcon({className:'',html:`<div style="width:28px;height:28px;border-radius:14px;background:${isSel?'#2563EB':'#fff'};border:3px solid ${isSel?'#2563EB':'#78716C'};display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;color:${isSel?'#fff':'#1C1917'};box-shadow:0 2px 6px rgba(0,0,0,.2)">${isSel?'✓':''}</div>`,iconSize:[28,28],iconAnchor:[14,14]});
+              const m=L.marker([c.lat,c.lng],{icon}).addTo(map);
+              m.bindTooltip(c.name,{permanent:false,direction:'top',offset:[0,-14]});
+              m.on('click',()=>onTog(c.name));
+              ms.push(m);
+            });});
+            markersRef.current=ms;
+            return()=>{if(mapInst.current){mapInst.current.remove();mapInst.current=null;}};
+          },[rd,sel,region]);
+          if(!rd)return null;
+          return<div className="main" style={{paddingBottom:80}}><h1 className="page-title">📍 エリアを選ぶ</h1><p className="page-desc">地図のマーカーまたは下のリストをクリックして選択</p>
+            <div ref={mapRef} className="leaflet-map" style={{marginTop:16,marginBottom:16}}></div>
+            <div style={{display:'flex',flexWrap:'wrap',gap:6,marginBottom:16}}>{rd.prefectures.map(p=>p.cities.map(c=><button key={c.name} className={`chip ${sel.includes(c.name)?'act':''}`} onClick={()=>onTog(c.name)}>{c.name}</button>))}</div>
+            <div className="nav-footer no-print"><span style={{fontSize:13}}>{sel.length}箇所</span><div style={{display:'flex',gap:8}}><button className="btn" onClick={onBack}>戻る</button><button className="btn pri" disabled={!sel.length} onClick={onNext}>行き先を探す</button></div></div></div>;
+        };
+
+        // ===== EXPLORE (with Unsplash + AI) =====
+        const ExploreStep=({region,interests,myList,onAdd,onRm,onNext,onBack})=>{
+          const[search,setSearch]=useState('');const[af,setAf]=useState('all');const[dp,setDp]=useState(null);const[zf,setZf]=useState(null);
+          const[aiQ,setAiQ]=useState('');const[aiL,setAiL]=useState(false);const[aiR,setAiR]=useState([]);
+          const[aiDL,setAiDL]=useState(false);const[aiDR,setAiDR]=useState(null);const[extra,setExtra]=useState([]);
+          const ap=useMemo(()=>[...(PLACES[region]||[]),...extra],[region,extra]);
+          const zs=ZONES[region]||{};const rc=REGIONS.find(r=>r.id===region)?.color||'#EEF';
+          const fl=useMemo(()=>{let r=ap;if(af!=='all')r=r.filter(p=>p.category===af);if(zf)r=r.filter(p=>p.zone===zf);if(search){const q=search.toLowerCase();r=r.filter(p=>p.name.toLowerCase().includes(q)||p.area.toLowerCase().includes(q)||(p.what_to_do||'').toLowerCase().includes(q));}r.sort((a,b)=>(interests.includes(b.category)?1:0)-(interests.includes(a.category)?1:0));return r;},[ap,af,zf,search,interests]);
+          const isIn=id=>myList.some(p=>p.id===id);
+          const askAi=async pl=>{setAiDL(true);setAiDR(null);const r=await callAI(`${pl.name}（${pl.area}）未成年旅行者向けに簡潔に：1.SNS話題 2.見どころ 3.穴場 4.周辺おすすめ`);setAiDR(r||'Artifact環境で利用可能');setAiDL(false);};
+          const srchAi=async()=>{if(!aiQ.trim())return;setAiL(true);setAiR([]);const rn=REGIONS.find(r=>r.id===region)?.name||'';const r=await callAI(`${rn}で「${aiQ}」に合うスポット3つをJSON配列のみ：[{"name":"名","area":"エリア","desc":"説明","what_to_do":"体験","duration":90,"fee":0,"category":"culture","experience_type":"walking","photo":"keyword-for-unsplash"}]`,true);if(r){try{setAiR(JSON.parse(r.replace(/```json|```/g,'').trim()).map((s,i)=>({...s,id:`ai${Date.now()}${i}`,icon:'✨',age:'確認中',hours:'要確認',highlights:[],ai_generated:true})));}catch(e){setAiR([{error:true,text:r}]);}}else setAiR([{error:true,text:'Artifact環境で利用可能'}]);setAiL(false);};
+          return<div className="main" style={{paddingBottom:100}}>
+            <h1 className="page-title">✨ 行き先を探そう</h1>
+            <div className="ai-section" style={{marginTop:16,marginBottom:20}}>
+              <div style={{fontSize:13,fontWeight:600,color:'#6366F1',marginBottom:8}}>🤖 AIにおすすめを聞く</div>
+              <div style={{display:'flex',gap:8}}><input style={{flex:1,padding:'10px 14px',border:'1px solid #C7D2FE',borderRadius:8,fontSize:13,fontFamily:'inherit',outline:'none'}} placeholder="例: インスタ映え、雨の日OK..." value={aiQ} onChange={e=>setAiQ(e.target.value)} onKeyDown={e=>e.key==='Enter'&&srchAi()}/><button className="ai-btn" style={{width:'auto',padding:'10px 20px'}} onClick={srchAi} disabled={aiL}>{aiL?'検索中...':'🔍AI検索'}</button></div>
+              {aiR.map((r,i)=>r.error?<div key={i} style={{marginTop:8,padding:12,background:'#fff',borderRadius:8,fontSize:13}}>{r.text}</div>:<div key={i} style={{marginTop:8,padding:12,background:'#fff',borderRadius:8,border:'1px solid #E0E7FF'}}><div style={{fontWeight:600}}>✨{r.name}</div><div style={{fontSize:12,color:'var(--muted)'}}>📍{r.area} ⏱{r.duration}分</div><div style={{fontSize:12}}>{r.what_to_do||r.desc}</div><button className="btn pri" style={{fontSize:11,padding:'4px 8px',marginTop:4}} onClick={()=>{onAdd(r);setExtra(p=>[...p,r]);}}>+追加</button></div>)}
+            </div>
+            <div style={{display:'grid',gridTemplateColumns:'240px 1fr',gap:16}}>
+              <div style={{background:'#fff',border:'1px solid var(--border)',borderRadius:'var(--radius)',padding:12,height:'fit-content',maxHeight:'80vh',overflowY:'auto'}}>
+                <div style={{display:'flex',alignItems:'center',gap:8,padding:'6px 10px',background:'#F5F5F4',borderRadius:8,marginBottom:8}}><span>🔍</span><input style={{flex:1,border:'none',background:'none',outline:'none',fontSize:12,fontFamily:'inherit'}} placeholder="検索..." value={search} onChange={e=>setSearch(e.target.value)}/></div>
+                <div style={{display:'flex',flexWrap:'wrap',gap:3,marginBottom:8}}><button className={`chip ${af==='all'?'act':''}`} onClick={()=>setAf('all')}>すべて</button>{INTERESTS.map(i=><button key={i.id} className={`chip ${af===i.id?'act':''}`} onClick={()=>setAf(i.id)}>{i.icon}{i.name}</button>)}</div>
+                {Object.keys(zs).length>0&&<div style={{display:'flex',flexWrap:'wrap',gap:3,marginBottom:8}}><button className={`chip ${!zf?'act':''}`} onClick={()=>setZf(null)}>全エリア</button>{Object.entries(zs).map(([k,z])=><button key={k} className={`chip ${zf===k?'act':''}`} onClick={()=>setZf(zf===k?null:k)}>{z.label}</button>)}</div>}
+                <div style={{fontSize:12,fontWeight:600,marginBottom:6}}>📋マイリスト{myList.length>0&&<span style={{background:'var(--ac)',color:'#fff',fontSize:10,padding:'1px 5px',borderRadius:8,marginLeft:4}}>{myList.length}</span>}</div>
+                {myList.length===0?<div style={{fontSize:11,color:'var(--light)',textAlign:'center',padding:12}}>スポットを追加</div>:myList.map(p=><div key={p.id} style={{display:'flex',alignItems:'center',gap:6,padding:3}}><span>{expI(p.experience_type)}</span><div style={{flex:1}}><div style={{fontSize:11,fontWeight:600}}>{p.name}</div><div style={{fontSize:9,color:'var(--light)'}}>{p.area}</div></div><button onClick={()=>onRm(p.id)} style={{border:'none',background:'none',cursor:'pointer',fontSize:10}}>✕</button></div>)}
+              </div>
+              <div>
+                <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(220px,1fr))',gap:10}}>
+                  {fl.map(p=><div key={p.id} className={`discover-card ${isIn(p.id)?'added':''}`}>
+                    <img src={unsplash(p.photo||p.name)} alt={p.name} onClick={()=>{setDp(p);setAiDR(null);}} style={{cursor:'pointer'}} onError={e=>{e.target.style.display='none';}}/>
+                    <div style={{padding:8}}>
+                      <div style={{display:'flex',gap:3,marginBottom:2,flexWrap:'wrap'}}><span className="tag">{expI(p.experience_type)}{expL(p.experience_type)}</span>{p.popular&&<span className="tag pop">⭐</span>}{p.fee===0&&<span className="tag free">無料</span>}</div>
+                      <div style={{fontSize:13,fontWeight:700}}>{p.name}</div>
+                      <div style={{fontSize:10,color:'var(--light)'}}>📍{p.area} ⏱{p.duration}分</div>
+                      {p.what_to_do&&<div style={{fontSize:10,color:'var(--ac)',marginTop:2}}>{p.what_to_do}</div>}
+                      <div style={{display:'flex',gap:4,marginTop:6}}><button className="btn" style={{flex:1,fontSize:10,padding:'4px'}} onClick={()=>{setDp(p);setAiDR(null);}}>詳細</button><button className={`btn ${isIn(p.id)?'':'pri'}`} style={{flex:1,fontSize:10,padding:'4px',...(isIn(p.id)?{background:'var(--ac2)',color:'#fff',border:'none'}:{})}} onClick={()=>isIn(p.id)?onRm(p.id):onAdd(p)}>{isIn(p.id)?'✓':'+'}</button></div>
+                    </div>
+                  </div>)}
+                </div>
+              </div>
+            </div>
+            <div className={`detail-overlay ${dp?'open':''}`} onClick={()=>setDp(null)}/>
+            <div className={`detail-panel ${dp?'open':''}`}>{dp&&<div>
+              <div style={{position:'relative'}}><img src={unsplash(dp.photo||dp.name)} alt={dp.name} style={{width:'100%',height:200,objectFit:'cover'}} onError={e=>{e.target.style.background=`linear-gradient(135deg,${rc},#fff)`;e.target.style.height='160px';}}/><button onClick={()=>setDp(null)} style={{position:'absolute',top:12,right:12,width:28,height:28,background:'rgba(255,255,255,.9)',border:'none',borderRadius:14,cursor:'pointer'}}>✕</button></div>
+              <div style={{padding:16}}>
+                <div style={{fontSize:18,fontWeight:700}}>{dp.name}</div>
+                <div style={{fontSize:11,color:'var(--light)',marginBottom:10}}>📍{dp.area} {expI(dp.experience_type)}{expL(dp.experience_type)}</div>
+                {dp.what_to_do&&<div style={{padding:8,background:'#EFF6FF',borderRadius:8,marginBottom:10,fontSize:13,color:'var(--ac)'}}>🎯 {dp.what_to_do}</div>}
+                <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:6,marginBottom:10}}>{[{l:'滞在',v:`${dp.duration}分`},{l:'費用',v:dp.fee===0?'無料':'¥'+dp.fee.toLocaleString()},{l:'営業',v:dp.hours},{l:'対象',v:dp.age}].map((x,i)=><div key={i} style={{background:'#F5F5F4',padding:6,borderRadius:6}}><div style={{fontSize:9,color:'var(--light)'}}>{x.l}</div><div style={{fontSize:12,fontWeight:600}}>{x.v}</div></div>)}</div>
+                {dp.time_breakdown&&<div style={{marginBottom:10}}><div style={{fontSize:11,fontWeight:600,marginBottom:4}}>⏱内訳</div><div style={{display:'flex',gap:4,flexWrap:'wrap'}}>{dp.time_breakdown.map((t,i)=><span key={i} style={{padding:'2px 6px',background:'#F5F5F4',borderRadius:4,fontSize:10}}>{t.label} <strong>{t.minutes}分</strong></span>)}</div></div>}
+                {dp.safety&&<div style={{marginBottom:10,padding:8,background:dp.safety.level==='safe'?'#F0FDF4':'#FFFBEB',borderRadius:8,fontSize:11}}><strong>{dp.safety.solo_ok?'✅一人OK':'⚠️複数人推奨'}</strong> {dp.safety.night_ok?'🌙夜OK':'🌅日中推奨'}{dp.safety.tips&&dp.safety.tips.length>0&&dp.safety.tips.map((t,i)=><div key={i}>💡{t}</div>)}{dp.safety.emergency&&<div>🆘{dp.safety.emergency}</div>}</div>}
+                <div className="ai-section"><button className="ai-btn" onClick={()=>askAi(dp)} disabled={aiDL}>{aiDL?'🤖調査中...':'🤖 AIに聞く'}</button>{aiDR&&<div style={{marginTop:8,padding:8,background:'#fff',borderRadius:8,fontSize:12,whiteSpace:'pre-wrap'}}><span style={{fontWeight:600,color:'#6366F1'}}>🤖結果</span><br/>{aiDR}</div>}</div>
+                <a href={gmUrl(dp)} target="_blank" rel="noopener noreferrer" style={{display:'block',padding:8,background:'#F0FDF4',borderRadius:8,color:'#166534',fontWeight:600,textDecoration:'none',textAlign:'center',marginTop:10}}>📍Googleマップ</a>
+                <div style={{display:'flex',gap:8,marginTop:10}}><button className="btn" style={{flex:1}} onClick={()=>setDp(null)}>閉じる</button><button className={`btn ${isIn(dp.id)?'':'pri'}`} style={{flex:1}} onClick={()=>isIn(dp.id)?onRm(dp.id):onAdd(dp)}>{isIn(dp.id)?'✓削除':'+追加'}</button></div>
+              </div>
+            </div>}</div>
+            <div className="nav-footer no-print"><span style={{fontSize:13}}>{myList.length}件</span><div style={{display:'flex',gap:8}}><button className="btn" onClick={onBack}>戻る</button><button className="btn pri" disabled={!myList.length} onClick={onNext}>旅行Puzzlingへ</button></div></div>
+          </div>;
+        };
+
+        // ===== PLANNER (旅行Puzzling) =====
+        const PlannerStep=({region,dates,schedule,myList,onUpd,onNext,onBack})=>{
+          const[dragged,setDragged]=useState(null);const[selDay,setSelDay]=useState(0);const[viewAll,setViewAll]=useState(false);
+          const ap=myList.length>0?myList:(PLACES[region]||[]);const ht=HOTELS[region]||HOTELS.kanto||[];
+          const days=(()=>{if(dates.length!==2)return[];const d=[];let c=new Date(dates[0]);while(c<=dates[1]){d.push(new Date(c));c.setDate(c.getDate()+1);}return d;})();
+          const drop=(di,sid)=>{if(!dragged)return;onUpd({...schedule,[`${di}-${sid}`]:{...dragged,dayIdx:di,slotId:sid}});setDragged(null);};
+          const rm=k=>{const ns={...schedule};delete ns[k];onUpd(ns);};
+          const gst=d=>{const it=[];SLOTS.forEach(s=>{const k=`${d}-${s.id}`;it.push({slot:s,item:schedule[k]||null,key:k});});const r=[];for(let i=0;i<it.length;i++){r.push({...it[i],tr:null});if(it[i].item){let nx=-1;for(let j=i+1;j<it.length;j++){if(it[j].item){nx=j;break;}}if(nx>0){const t=getTr(region,it[i].item.area,it[nx].item.area);if(t)r[i].tr=t;}}}return r;};
+          const renderDay=(di)=>{const sd=gst(di);return sd.map(s=><div key={s.slot.id}>
+            <div onDragOver={e=>e.preventDefault()} onDrop={()=>drop(di,s.slot.id)} style={{display:'flex',minHeight:48,borderBottom:'1px solid #F5F5F4'}}>
+              <div style={{width:56,padding:4,textAlign:'center',borderRight:'1px solid #F5F5F4',fontSize:10}}><div>{s.slot.emoji}</div><div style={{fontWeight:600}}>{s.slot.label}</div></div>
+              <div style={{flex:1,padding:4}}>{s.item?<div style={{background:s.item.type==='hotel'?'#FEF3C7':'#EFF6FF',padding:5,borderRadius:6,position:'relative'}}><div style={{fontWeight:600,fontSize:11}}>{s.item.type==='hotel'?'🏨':expI(s.item.experience_type)} {s.item.name}</div><div style={{fontSize:9,color:'var(--muted)'}}>{s.slot.label}〜 ⏱{s.item.type==='hotel'?'宿泊':s.item.duration+'分'}</div><button onClick={()=>rm(s.key)} style={{position:'absolute',top:2,right:2,width:16,height:16,borderRadius:8,border:'none',background:'rgba(0,0,0,.1)',cursor:'pointer',fontSize:8}}>×</button></div>:<div style={{height:'100%',display:'flex',alignItems:'center',justifyContent:'center',color:'#D6D3D1',fontSize:10}}>ドロップ</div>}</div>
+            </div>
+            {s.tr&&<div className={`slot-tr ${tCol(s.tr.time)}`}>{s.tr.method}→{s.tr.time}分({s.tr.line}){s.tr.fee>0&&` ¥${s.tr.fee}`}</div>}
+          </div>);};
+          return<div className="main" style={{paddingBottom:100}}>
+            <h1 className="page-title">🧩 予定Puzzling</h1><p className="page-desc">スポットを時間枠にドラッグして旅程を組み立てよう</p>
+            <div style={{display:'grid',gridTemplateColumns:'200px 1fr',gap:16,marginTop:16}}>
+              <div style={{background:'#fff',border:'1px solid var(--border)',borderRadius:'var(--radius)',padding:10,height:'fit-content',maxHeight:'80vh',overflowY:'auto'}}>
+                <div style={{fontWeight:600,fontSize:12,marginBottom:6}}>📍スポット</div>
+                {ap.map(p=><div key={p.id} draggable onDragStart={()=>setDragged({...p,type:'activity'})} style={{padding:5,border:'1px solid var(--border)',borderRadius:6,marginBottom:4,cursor:'grab',fontSize:11}}><div style={{fontWeight:600}}>{expI(p.experience_type)}{p.name}</div><div style={{color:'var(--light)',fontSize:9}}>⏱{p.duration}分 {p.area}</div></div>)}
+                <div style={{fontWeight:600,fontSize:10,color:'var(--light)',marginTop:8}}>🏨宿泊</div>
+                {ht.map(h=><div key={h.id} draggable onDragStart={()=>setDragged({...h,type:'hotel'})} style={{padding:5,border:'1px solid var(--border)',borderRadius:6,marginBottom:4,cursor:'grab',fontSize:11}}>🏨{h.name} <span style={{color:'var(--light)'}}>¥{h.price.toLocaleString()}</span></div>)}
+              </div>
+              <div>
+                <div className="tabs no-print"><button className={`tab ${!viewAll?'act':''}`} onClick={()=>setViewAll(false)}>📅 日毎</button><button className={`tab ${viewAll?'act':''}`} onClick={()=>setViewAll(true)}>📋 全行程</button></div>
+                {viewAll?<div>{days.map((d,di)=><div key={di} style={{marginBottom:20}}><div style={{fontWeight:700,fontSize:14,padding:'8px 12px',background:'#F5F5F4',borderRadius:8,marginBottom:8}}>{d.getMonth()+1}/{d.getDate()}（{['日','月','火','水','木','金','土'][d.getDay()]}）</div><div style={{background:'#fff',border:'1px solid var(--border)',borderRadius:'0 0 var(--radius) var(--radius)'}}>{renderDay(di)}</div></div>)}</div>
+                :<div><div style={{background:'#1C1917',borderRadius:'12px 12px 0 0',display:'flex'}}><div style={{width:56,padding:6,color:'var(--light)',fontSize:9,textAlign:'center'}}>時間</div>{days.map((d,i)=><div key={i} onClick={()=>setSelDay(i)} style={{flex:1,padding:6,color:'#fff',textAlign:'center',fontSize:11,cursor:'pointer',background:selDay===i?'rgba(255,255,255,.1)':'transparent'}}><div style={{fontWeight:700}}>{d.getDate()}</div><div style={{fontSize:9,color:'var(--light)'}}>{['日','月','火','水','木','金','土'][d.getDay()]}</div></div>)}</div>
+                <div style={{background:'#fff',border:'1px solid var(--border)',borderRadius:'0 0 12px 12px'}}>{renderDay(selDay)}</div></div>}
+              </div>
+            </div>
+            <div className="nav-footer no-print"><span style={{fontSize:13}}>{Object.keys(schedule).length}件</span><div style={{display:'flex',gap:8}}><button className="btn" onClick={onBack}>戻る</button><button className="btn pri" onClick={onNext}>確認</button></div></div>
+          </div>;
+        };
+
+        const CostStep=({schedule,dates,region,onBack,onDone})=>{
+          const items=Object.values(schedule);const act=items.filter(i=>i.type==='activity'&&i.fee).reduce((s,i)=>s+i.fee,0);
+          const hotel=items.filter(i=>i.type==='hotel').reduce((s,i)=>s+i.price,0);
+          const nights=dates.length===2?Math.ceil((dates[1]-dates[0])/86400000):0;
+          let trans=0;const dg={};items.forEach(i=>{if(!dg[i.dayIdx])dg[i.dayIdx]=[];dg[i.dayIdx].push(i);});Object.values(dg).forEach(d=>{d.sort((a,b)=>SLOTS.findIndex(s=>s.id===a.slotId)-SLOTS.findIndex(s=>s.id===b.slotId));for(let i=0;i<d.length-1;i++){const t=getTr(region,d[i].area,d[i+1].area);if(t)trans+=t.fee;}});if(!trans)trans=nights>0?4000*(nights+1):2000;
+          const food=(nights+1)*2500;const total=act+hotel+trans+food;
+          return<div className="main" style={{paddingBottom:80}}><h1 className="page-title">予算の目安</h1>
+            <div style={{maxWidth:600,background:'#fff',border:'1px solid var(--border)',borderRadius:'var(--radius)',padding:24,marginTop:20}}>
+              <div style={{display:'flex',justifyContent:'space-between',marginBottom:20}}><span style={{fontWeight:700}}>費用内訳</span><div style={{textAlign:'right'}}><div style={{fontSize:12,color:'var(--light)'}}>合計</div><div style={{fontSize:28,fontWeight:800,color:'var(--ac)'}}>¥{total.toLocaleString()}</div></div></div>
+              {[{i:'🚃',n:'交通費',s:'ルートから',v:trans},{i:'🏨',n:'宿泊',s:nights+'泊',v:hotel},{i:'🎫',n:'入場料',s:'各施設',v:act},{i:'🍽️',n:'食費',s:'1日¥2,500',v:food}].map((c,j)=><div key={j} style={{display:'flex',justifyContent:'space-between',padding:'12px 0',borderBottom:'1px solid #F5F5F4'}}><div style={{display:'flex',gap:8}}><span style={{fontSize:20}}>{c.i}</span><div><div style={{fontWeight:600}}>{c.n}</div><div style={{fontSize:11,color:'var(--light)'}}>{c.s}</div></div></div><div style={{fontWeight:700}}>¥{c.v.toLocaleString()}</div></div>)}
+            </div>
+            <div className="nav-footer no-print"><span></span><div style={{display:'flex',gap:8}}><button className="btn" onClick={onBack}>編集</button><button className="btn pri" onClick={onDone}>旅のしおりを作成</button></div></div>
+          </div>;
+        };
+
+        const FAQSection=({inline})=>{
+          const[persona,setPersona]=useState('traveler');const[openQ,setOpenQ]=useState(null);
+          const labels={traveler:'🎒 旅行者',guardian:'👨‍👩‍👧 保護者',hotel:'🏨 ホテル'};
+          return<div style={{marginTop:inline?0:20}}>
+            {!inline&&<h2 style={{fontSize:18,fontWeight:700,marginBottom:12}}>❓ 困ったときのFAQ</h2>}
+            <div style={{display:'flex',gap:8,marginBottom:16,flexWrap:'wrap'}}>{Object.entries(labels).map(([k,v])=><button key={k} className={`persona-tab ${persona===k?'act':''}`} onClick={()=>{setPersona(k);setOpenQ(null);}}>{v}</button>)}</div>
+            <div>{(FAQ[persona]||[]).map((item,i)=><div key={i} className="faq-card"><div className="faq-q" onClick={()=>setOpenQ(openQ===i?null:i)}><span>{item.q}</span><span style={{color:'var(--light)',fontSize:18}}>{openQ===i?'−':'+'}</span></div>{openQ===i&&<div className="faq-a">{item.a}</div>}</div>)}</div>
+          </div>;
+        };
+
+        const Shiori=({schedule,dates,region,onEdit,onG})=>{
+          const getDays=()=>{if(dates.length!==2)return[];const d=[];let c=new Date(dates[0]);while(c<=dates[1]){d.push(new Date(c));c.setDate(c.getDate()+1);}return d;};
+          const days=getDays();const items=Object.values(schedule).sort((a,b)=>a.dayIdx!==b.dayIdx?a.dayIdx-b.dayIdx:SLOTS.findIndex(s=>s.id===a.slotId)-SLOTS.findIndex(s=>s.id===b.slotId));
+          const rn=REGIONS.find(r=>r.id===region)?.name||'';
+          return<div className="main">
+            <div className="no-print" style={{marginBottom:20}}>
+              <h1 className="page-title">📖 旅のしおり</h1><p className="page-desc">印刷するとしおり風のレイアウトに</p>
+              <div style={{display:'flex',gap:8,marginTop:12}}><button className="btn pri" onClick={()=>window.print()}>📄 印刷 / PDF保存</button><button className="btn" onClick={onEdit}>予定Puzzlingに戻る</button><button className="btn" onClick={onG}>TravelGPSを開く</button></div>
+            </div>
+            <div className="shiori-page"><div className="shiori-cover"><div style={{fontSize:64,marginBottom:16}}>🧭</div><h1>{rn}旅行のしおり</h1><div style={{fontSize:14,color:'var(--muted)',marginTop:8}}>{dates[0]?.getFullYear()}年{dates[0]?.getMonth()+1}月{dates[0]?.getDate()}日 〜 {dates[1]?.getMonth()+1}月{dates[1]?.getDate()}日</div><div style={{marginTop:24,fontSize:13,color:'var(--light)'}}>トリップバディ</div></div></div>
+            <div className="shiori-page"><h2 style={{fontSize:18,fontWeight:700,marginBottom:16}}>📅 旅程</h2>
+              {days.map((d,di)=>{const dayItems=items.filter(i=>i.dayIdx===di);if(!dayItems.length)return null;
+                return<div key={di} className="shiori-day"><h3>{d.getMonth()+1}月{d.getDate()}日（{['日','月','火','水','木','金','土'][d.getDay()]}）</h3>
+                  {dayItems.map((item,i)=>{const slot=SLOTS.find(s=>s.id===item.slotId);const tr=i<dayItems.length-1?getTr(region,item.area,dayItems[i+1].area):null;
+                    return<div key={i}><div className="shiori-item"><div className="shiori-time">{slot?.label}</div><div style={{flex:1}}><div style={{fontWeight:600}}>{item.type==='hotel'?'🏨':expI(item.experience_type)} {item.name}</div><div style={{fontSize:11,color:'var(--muted)'}}>📍{item.area}{item.duration&&` ⏱${item.duration}分`}{item.what_to_do&&` — ${item.what_to_do}`}</div></div></div>{tr&&<div style={{fontSize:11,color:'#0369A1',paddingLeft:58,paddingBottom:4}}>{tr.method}→約{tr.time}分（{tr.line}）</div>}</div>;
+                  })}</div>;})}
+            </div>
+            <div className="shiori-page"><h2 style={{fontSize:18,fontWeight:700,marginBottom:16}}>❓ 困ったときは</h2>
+              {[{k:'traveler',l:'🎒 旅行者向け',n:5},{k:'guardian',l:'👨‍👩‍👧 保護者向け',n:3},{k:'hotel',l:'🏨 ホテル向け',n:3}].map(sec=><div key={sec.k} style={{marginBottom:16}}><h4 style={{fontSize:14,fontWeight:700,marginBottom:8}}>{sec.l}</h4>{FAQ[sec.k].slice(0,sec.n).map((f,i)=><div key={i} style={{marginBottom:8}}><div style={{fontWeight:600,fontSize:13}}>{f.q}</div><div style={{fontSize:12,color:'#57534E'}}>{f.a}</div></div>)}</div>)}
+            </div>
+            <div className="shiori-page"><h2 style={{fontSize:18,fontWeight:700,marginBottom:16}}>📞 緊急連絡先</h2><div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:12}}>{[{l:'保護者'},{l:'本人'},{l:'宿泊先'},{l:'警察110/救急119/相談#7119'}].map((c,i)=><div key={i} style={{padding:16,background:'#F5F5F4',borderRadius:8}}><div style={{fontSize:11,color:'var(--light)'}}>{c.l}</div><div style={{color:'var(--light)',marginTop:4}}>（記入欄）</div></div>)}</div></div>
+            <div className="no-print"><FAQSection inline={false}/></div>
+          </div>;
+        };
+
+        const Guardian=({schedule,dates,onBack})=>{
+          const now=new Date();const ct=`${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+          const items=Object.values(schedule).sort((a,b)=>a.dayIdx!==b.dayIdx?a.dayIdx-b.dayIdx:SLOTS.findIndex(s=>s.id===a.slotId)-SLOTS.findIndex(s=>s.id===b.slotId));
+          const ci=Math.min(Math.floor(items.length*.4),items.length-1);const cur=items[ci]||{name:'未設定'};const nxt=items[ci+1];
+          return<div className="gps-view">
+            <div className="gps-header"><div style={{display:'flex',alignItems:'center',gap:8}}><span style={{fontSize:20}}>📡</span><span style={{fontWeight:800,fontSize:15}}>TravelGPS</span></div><div style={{display:'flex',gap:12,alignItems:'center'}}><span style={{fontSize:11,padding:'4px 10px',background:'rgba(255,255,255,.1)',borderRadius:20}}>🔒 閲覧専用</span><button className="btn" onClick={onBack} style={{color:'#fff',borderColor:'rgba(255,255,255,.3)'}}>閉じる</button></div></div>
+            <div style={{maxWidth:800,margin:'0 auto',padding:24}}>
+              <div style={{background:'rgba(255,255,255,.05)',borderRadius:12,padding:24,marginBottom:20}}>
+                <div style={{display:'flex',justifyContent:'space-between'}}><div><div style={{fontSize:11,color:'rgba(255,255,255,.5)'}}>Expected Location</div><div style={{fontSize:22,fontWeight:800,marginTop:4}}>📍 {cur.name}</div></div><div style={{textAlign:'right'}}><div style={{fontSize:28,fontWeight:800,color:'#60A5FA'}}>{ct}</div><div style={{fontSize:11,color:'rgba(255,255,255,.5)'}}>現在時刻</div></div></div>
+                <div style={{marginTop:12,padding:'8px 12px',background:'rgba(16,185,129,.15)',borderRadius:8,fontSize:13,color:'#34D399'}}>✓ 計画通り進行中</div>
+                {nxt&&<div style={{marginTop:8,fontSize:13,color:'rgba(255,255,255,.6)'}}>次: <strong style={{color:'#fff'}}>{nxt.name}</strong>（{SLOTS.find(s=>s.id===nxt.slotId)?.label}〜）</div>}
+              </div>
+              <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:16}}>
+                <div style={{background:'rgba(255,255,255,.05)',borderRadius:12,padding:20}}><div style={{fontWeight:700,marginBottom:12}}>📍 本日の予定</div>
+                  {items.slice(0,5).map((item,i)=>{const slot=SLOTS.find(s=>s.id===item.slotId);const done=i<ci;const isCur=i===ci;
+                    return<div key={i} style={{display:'flex',gap:10,padding:'8px 0'}}><div style={{width:24,height:24,borderRadius:12,background:done?'var(--ac2)':isCur?'#60A5FA':'rgba(255,255,255,.1)',display:'flex',alignItems:'center',justifyContent:'center',fontSize:11,flexShrink:0}}>{done?'✓':isCur?'📍':''}</div><div><div style={{fontSize:12,color:'rgba(255,255,255,.5)'}}>{slot?.label}</div><div style={{fontWeight:600}}>{item.name}</div></div></div>;})}
+                </div>
+                <div style={{background:'rgba(255,255,255,.05)',borderRadius:12,padding:20}}><div style={{fontWeight:700,marginBottom:12}}>📊 ステータス</div><div style={{textAlign:'center',padding:16,background:'rgba(255,255,255,.05)',borderRadius:8,marginBottom:12}}><div style={{fontSize:28,fontWeight:800}}>12:34</div><div style={{fontSize:11,color:'rgba(255,255,255,.5)'}}>最終チェックイン</div></div><div><div style={{fontSize:12,color:'rgba(255,255,255,.5)'}}>遵守率</div><div style={{fontWeight:700,color:'var(--ac2)'}}>95% — 順調</div></div></div>
+              </div>
+              <div style={{display:'flex',gap:12,marginTop:20}}><button style={{flex:1,padding:14,background:'rgba(96,165,250,.15)',border:'1px solid rgba(96,165,250,.3)',borderRadius:8,color:'#60A5FA',fontWeight:600,cursor:'pointer',fontFamily:'inherit'}}>💬 メッセージ</button><button style={{flex:1,padding:14,background:'rgba(248,113,113,.15)',border:'1px solid rgba(248,113,113,.3)',borderRadius:8,color:'#F87171',fontWeight:600,cursor:'pointer',fontFamily:'inherit'}}>🚨 緊急連絡</button></div>
+              <div style={{marginTop:24,padding:16,background:'rgba(255,255,255,.03)',borderRadius:8}}><p style={{fontSize:12,color:'rgba(255,255,255,.4)',lineHeight:1.7}}>TravelGPS は<strong style={{color:'rgba(255,255,255,.7)'}}>計画ベースの予測位置</strong>を表示。GPS監視ではなく、旅程から予測し主体性を尊重。</p></div>
+            </div>
+          </div>;
+        };
+
+        // ===== MAIN APP =====
+        function App(){
+          const[showTut,setShowTut]=useState(true);
+          const[page,setPage]=useState('home');
+          const[step,setStep]=useState(0);const[region,setRegion]=useState(null);const[dates,setDates]=useState([]);const[interests,setInterests]=useState([]);const[areas,setAreas]=useState([]);const[myList,setMyList]=useState([]);const[schedule,setSchedule]=useState({});const[showG,setShowG]=useState(false);const[done,setDone]=useState(false);
+          const togI=id=>setInterests(p=>p.includes(id)?p.filter(i=>i!==id):[...p,id]);
+          const togA=id=>setAreas(p=>p.includes(id)?p.filter(a=>a!==id):[...p,id]);
+          const selR=r=>{if(r!==region){setAreas([]);setMyList([]);}setRegion(r);};
+          const addML=p=>setMyList(prev=>prev.some(x=>x.id===p.id)?prev:[...prev,p]);
+          const rmML=id=>setMyList(prev=>prev.filter(x=>x.id!==id));
+          const goHome=()=>{setPage('home');setDone(false);};
+          const navFrom=n=>{if(n==='puzzling'){setPage('planner');setStep(0);}else if(n==='gps'){setShowG(true);}else if(n==='gallery'){setPage('gallery');}else if(n==='profile'){setPage('profile');}};
+          const useGalleryPlan=plan=>{setRegion(plan.region);setPage('planner');setStep(0);};
+
+          if(showTut)return<Tutorial onDone={()=>setShowTut(false)}/>;
+          if(showG)return<Guardian schedule={schedule} dates={dates} onBack={()=>setShowG(false)}/>;
+          if(page==='gallery')return<div><Header onG={()=>setShowG(true)} onHome={goHome}/><Gallery onBack={goHome} onUse={useGalleryPlan}/></div>;
+          if(page==='profile')return<div><Header onG={()=>setShowG(true)} onHome={goHome}/><Profile onBack={goHome}/></div>;
+          if(done)return<div><Header onG={()=>setShowG(true)} onHome={goHome}/><Shiori schedule={schedule} dates={dates} region={region} onEdit={()=>{setDone(false);setStep(5);}} onG={()=>setShowG(true)}/></div>;
+          if(page==='home')return<div><Header onG={()=>setShowG(true)} onHome={goHome}/><Home onNav={navFrom} hasTrip={Object.keys(schedule).length>0}/></div>;
+
+          return<div><Header onG={()=>setShowG(true)} onHome={goHome}/>
+            {step===0&&<RegionStep sel={region} onSel={selR} onNext={()=>setStep(1)}/>}
+            {step===1&&<DateStep dates={dates} onSel={setDates} onNext={()=>setStep(2)} onBack={()=>setStep(0)}/>}
+            {step===2&&<InterestStep sel={interests} onTog={togI} onNext={()=>setStep(3)} onBack={()=>setStep(1)}/>}
+            {step===3&&<AreaStep region={region} sel={areas} onTog={togA} onNext={()=>setStep(4)} onBack={()=>setStep(2)}/>}
+            {step===4&&<ExploreStep region={region} interests={interests} myList={myList} onAdd={addML} onRm={rmML} onNext={()=>setStep(5)} onBack={()=>setStep(3)}/>}
+            {step===5&&<PlannerStep region={region} dates={dates} schedule={schedule} myList={myList} onUpd={setSchedule} onNext={()=>setStep(6)} onBack={()=>setStep(4)}/>}
+            {step===6&&<CostStep schedule={schedule} dates={dates} region={region} onBack={()=>setStep(5)} onDone={()=>setDone(true)}/>}
+          </div>;
+        }
+        ReactDOM.render(React.createElement(App),document.getElementById('root'));
+    </script>
+</body>
+</html>
